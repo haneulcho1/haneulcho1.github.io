@@ -364,6 +364,47 @@ details summary{cursor:pointer;color:var(--sky-d);font-size:14px;margin-top:12px
    학교 서버로 옮길 때는 Store.load / Store.save 두 함수만 바꾸면 됩니다.
    ========================================================= */
 const DBKEY='haneul-rws-db-v3', SESKEY='haneul-rws-session';
+/* ===== 서버(Supabase) 연결 · 공개용 키만 넣어요 (secret 키는 절대 넣지 마세요) ===== */
+const SB_URL='https://vplnzqgfpyvnksyzhxks.supabase.co';
+const SB_KEY='sb_publishable_3bdnuqT6grvVVfi4JCqy2A_1UMXSebD';
+const ERR={LOCKED:'비밀번호를 여러 번 틀려서 10분 동안 잠겼어요. 잠시 뒤에 다시 해 보세요.',WRONG:'학번, 이름, 비밀번호를 다시 확인해 주세요.<br><small>비밀번호를 잊었다면 담임 선생님께 말씀드려요.</small>',NOACCOUNT:'아직 가입하지 않은 학번이에요. 자녀가 먼저 학생으로 가입해야 해요.',ID:'학번 5자리를 확인해 주세요.',NAME:'이름은 한글이나 영어 2~10자로 적어 주세요.',PIN:'비밀번호는 숫자 4자리예요.',EXISTS:'이미 가입한 학번이에요. 비밀번호를 잊었다면 담임 선생님께 말씀드려요.',JOIN:'선생님 가입 코드가 맞지 않아요.',NOJOIN:'아직 선생님 가입 코드가 정해지지 않았어요. 정보부에 문의해 주세요.',PW6:'비밀번호는 6자 이상으로 정해 주세요.',TEXISTS:'이미 이 반 선생님 계정이 있어요.',CLS:'학년과 반을 확인해 주세요.',STEPS_DONE:'오늘 걸음은 이미 기록했어요.',MIN:'걸은 시간은 1~180분이에요.',STEPS:'걸음 수를 확인해 주세요.',TITLE:'책 제목을 바르게 적어 주세요.',PAGES:'쪽수는 1~300 사이예요.',PAGES_DAY:'하루에 기록할 수 있는 쪽수는 600쪽까지예요.',KIND:'글 종류를 골라 주세요.',SHORT:'글자 수가 부족해요.',LONG:'글이 너무 길어요 (1500자까지).',POST_DAY:'글은 하루 5편까지 올릴 수 있어요.',DUP:'똑같은 글을 이미 올렸어요.',IMG:'사진을 올릴 수 없어요. 다른 사진을 골라 주세요.',REVIEW:'한 줄 평은 10~40자로 써 주세요.',REVIEW_DAY:'한 줄 평은 하루 5개까지예요.',NOTFOUND:'찾을 수 없어요. 새로고침해 주세요.',EMO:'스티커를 다시 골라 주세요.',HF_DONE:'오늘은 이미 하이파이브했어요.',BOSS_ALIVE:'아직 구름 괴물이 살아 있어요!',CLAIMED:'이미 보상을 받았어요.',SPOT:'장소를 다시 골라 주세요.',PENDING:'이미 보낸 사진을 선생님이 확인하고 있어요.',STAMP_DAY:'스탬프 인증은 하루 5번까지예요.',TEXT:'댓글을 낱말로 적어 주세요.',ROLE:'이 기능은 쓸 수 없어요.',EMPTY:'문집에 실을 글을 골라 주세요.',BOOKS40:'추천 도서는 40권까지예요.'};
+let TOKEN=null;
+function getToken(){try{return sessionStorage.getItem('rws-token')}catch(e){return TOKEN}}
+function setToken(t){TOKEN=t;try{t?sessionStorage.setItem('rws-token',t):sessionStorage.removeItem('rws-token')}catch(e){}}
+async function rpc(fn,args){
+  const h={'apikey':SB_KEY,'Content-Type':'application/json'};if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:h,body:JSON.stringify(args||{})});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.message||j.hint))||('HTTP '+r.status));
+  return j;
+}
+function emptyDB(){return {v:5,students:{},posts:[],reviews:[],stampReqs:[],highfives:[],anthologies:[],bookLists:{},board:[],demoClasses:[],demoCleared:true,nextId:1e9}}
+function applyBundle(b){
+  const studs={};for(const [k,v] of Object.entries(b.students||{}))studs[k]={steps:{},stamps:{},missions:{},reading:[],walkMin:{},inv:[],eq:{},spent:0,bonus:0,bossClaim:{},...v};
+  DB={...emptyDB(),students:studs,posts:(b.posts||[]).map(p=>({cm:[],stk:{},...p})),reviews:(b.reviews||[]).map(r=>({likes:[],...r})),
+      stampReqs:b.stampReqs||[],highfives:b.highfives||[],anthologies:b.anthologies||[],board:b.board||[],
+      bookLists:b.bookList?{[b.me.cls]:b.bookList}:{}};
+  ME=b.me.role==='teacher'?{role:'teacher',cls:b.me.cls}:{role:b.me.role,sid:b.me.sid};
+}
+function netErr(e){
+  if(String(e&&e.message).includes('SESSION')){setToken(null);ME=null;DB=emptyDB();LG.err='로그인 시간이 지났어요. 다시 로그인해 주세요.';render();return}
+  toast('⚠️ 서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요');
+}
+let refreshing=null;
+async function refresh(){
+  if(!TOKEN)return;
+  if(refreshing)return refreshing;
+  refreshing=(async()=>{try{const b=await rpc('rws_load',{p_token:TOKEN});applyBundle(b);if(ME.role==='student')save();render(true)}catch(e){netErr(e)}finally{refreshing=null}})();
+  return refreshing;
+}
+/* 서버에 바꿔 달라고 요청하고, 결과를 다시 불러와 화면을 새로 그려요 */
+async function srv(fn,args,okMsg){
+  try{const r=await rpc(fn,{p_token:TOKEN,...args});
+    if(r&&r.error){toast('⚠️ '+(ERR[r.error]||'잠시 후 다시 해 주세요').replace(/<[^>]+>/g,' '));await refresh();return null}
+    if(okMsg)toast(okMsg);await refresh();return r||{ok:true};
+  }catch(e){netErr(e);return null}
+}
+function pushBooks(L){rpc('rws_t_books',{p_token:TOKEN,p_books:L}).then(r=>{if(r&&r.error){toast('⚠️ '+(ERR[r.error]||'저장하지 못했어요'));refresh()}}).catch(netErr)}
 const Store={
   load(){try{return JSON.parse(localStorage.getItem(DBKEY))}catch(e){return null}},
   save(db){try{localStorage.setItem(DBKEY,JSON.stringify(db));return true}catch(e){return /quota/i.test(e.name+e.message)?'full':'blocked'}}
@@ -485,8 +526,10 @@ function migrate5(db){
 }
 /* ---------------- 상태 ---------------- */
 let DB=null, ME=null;
-let warned=false;
-function save(){const r=Store.save(DB);if(r==='full')toast('기기 저장 공간이 가득 찼어요. 선생님께 알려 주세요');else if(r==='blocked'&&!warned){warned=true;setTimeout(()=>toast('⚠️ 이 화면에서는 기록이 저장되지 않아요. 창을 닫으면 사라져요'),2400)}}
+let saveT=null;
+function save(){if(ME?.role!=='student'||!TOKEN)return;clearTimeout(saveT);saveT=setTimeout(saveMe,700)}
+async function saveMe(){if(ME?.role!=='student'||!st(ME.sid))return;const S=st(ME.sid),m=mStats(ME.sid),wk=weekStart();
+  try{const r=await rpc('rws_save_me',{p_token:TOKEN,p_inv:S.inv||[],p_eq:S.eq||{},p_spent:S.spent||0,p_missions_today:(S.missions[ymd()]||[]).map(String),p_pts:{mk:ym(),w:m.w,r:m.r,wr:m.wr,wk,wp:pStats(ME.sid,wk)}});if(r&&r.error)toast('⚠️ '+(ERR[r.error]||'저장하지 못했어요'))}catch(e){netErr(e)}}
 function setSession(s){ME=s;try{s?sessionStorage.setItem(SESKEY,JSON.stringify(s)):sessionStorage.removeItem(SESKEY)}catch(e){}}
 
 /* ---------------- 계산 ---------------- */
@@ -523,8 +566,8 @@ function mStats(sid){
 const STAR_PT=5, STAR_MAX=12;
 function classBoard(){
   const real={};
-  for(const sid of Object.keys(DB.students)){const c=clsOf(sid),m=mStats(sid);const o=real[c]||(real[c]={cls:c,n:0,w:0,r:0,wr:0});o.n++;o.w+=m.w;o.r+=m.r;o.wr+=m.wr}
-  const all={...Object.fromEntries((DB.demoClasses||[]).map(d=>[d.cls,{...d,demo:true}])),...real};
+  if(ME?.role!=='parent')for(const sid of Object.keys(DB.students)){const c=clsOf(sid),m=mStats(sid);const o=real[c]||(real[c]={cls:c,n:0,w:0,r:0,wr:0});o.n++;o.w+=m.w;o.r+=m.r;o.wr+=m.wr}
+  const all={...Object.fromEntries((DB.board||[]).map(d=>[d.cls,{...d}])),...real};
   return Object.values(all).map(o=>{const avg=(o.w+o.r+o.wr)/Math.max(1,o.n);return {...o,avg,aw:o.w/Math.max(1,o.n),ar:o.r/Math.max(1,o.n),awr:o.wr/Math.max(1,o.n),stars:Math.min(STAR_MAX,Math.floor(avg/STAR_PT))}})
     .sort((a,b)=>b.avg-a.avg||a.cls.localeCompare(b.cls));
 }
@@ -684,7 +727,7 @@ const cmHtml=c=>`<div class="cm"><div class="av ${AV[c.role][1]}">${AV[c.role][0
 function photoStyle(p){return p.img?`background-image:url(${p.img})`:`background:${p.bg||'#E3F2FF'}`}
 const LONG_KINDS=['독서 기록','자유 글'];
 const kindPill=k=>({'시':'coral','일기':'sun','관찰 기록':'sea','독서 기록':'','자유 글':'gray'})[k]??'sea';
-const photoHidden=p=>!!p.img&&p.photoOk===false&&!(ME&&(ME.role==='teacher'||ME.sid===p.sid));
+const photoHidden=p=>!!(p.img||p.hasImg)&&p.photoOk===false&&!(ME&&(ME.role==='teacher'||ME.sid===p.sid));
 const phHtml=p=>photoHidden(p)?`<div class="ph sm wait">📷 선생님이 사진을 확인하고 있어요</div>`:`<div class="ph ${!p.img&&LONG_KINDS.includes(p.kind)?'sm':''}" style="${photoStyle(p)}">${p.img?'':p.emo||'🌤️'}</div>`;
 const titleHtml=p=>p.title?`<div class="pt">${p.kind==='독서 기록'?'『'+esc(p.title)+'』':esc(p.title)}</div>`:'';
 function postCard(p,{comments=false,canWrite=false,bookToggle=false,showName=false,stickers=false}={}){
@@ -712,7 +755,9 @@ function vLogin(){
   if(r==='teacher'){
     body=`<div class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1"><label for="lg-g">학년</label><select class="inp" id="lg-g">${[1,2,3,4,5,6].map(n=>`<option ${LG.g==n?'selected':''}>${n}</option>`).join('')}</select></div>
       <div class="field" style="flex:1"><label for="lg-c">반</label><select class="inp" id="lg-c">${[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map(n=>`<option ${LG.c==n?'selected':''}>${n}</option>`).join('')}</select></div></div>
-      ${f('lg-tpw','선생님 비밀번호','type="password" autocomplete="current-password"',LG.tpw)}`;
+      ${LG.tsetup?`<div class="info">처음 오신 선생님이에요! 정보부에서 받은 <b>선생님 가입 코드</b>와 앞으로 쓸 비밀번호를 정해 주세요.</div>
+        ${f('lg-code','선생님 가입 코드','type="password" autocomplete="off"','')}${f('lg-np','새 비밀번호 (6자 이상)','type="password" autocomplete="new-password"','')}${f('lg-np2','새 비밀번호 한 번 더','type="password" autocomplete="new-password"','')}`
+        :f('lg-tpw','선생님 비밀번호','type="password" autocomplete="current-password"',LG.tpw)}`;
   }else{
     const p=r==='parent'?'자녀 ':'';
     body=f('lg-sid',p+'학번 (5자리)','inputmode="numeric" maxlength="5" placeholder="예: 30415 → 3학년 4반 15번" autocomplete="off"',LG.sid)
@@ -729,37 +774,49 @@ function vLogin(){
       ${LG.isNew&&r==='student'?`<div class="info">🐣 처음 왔군요! 비밀번호를 한 번 더 입력하면 내 하늘이 알이 생겨요. 비밀번호는 꼭 기억해 두세요.</div>`:''}
       ${r==='parent'?`<div class="info">자녀가 정한 학번·이름·비밀번호로 들어와요.</div>`:''}
       ${body}
-      <button class="btn wide" type="button" data-act="login">${LG.isNew&&r==='student'?'가입하고 시작하기':'들어가기'}</button>
+      <button class="btn wide" type="button" data-act="login">${(LG.isNew&&r==='student')||(LG.tsetup&&r==='teacher')?'가입하고 시작하기':'들어가기'}</button>
     </form>
-    <p class="demo">체험해 보기 · 학생/학부모: <b>30400 · 체험학생 · 0000</b><br>선생님: <b>3학년 4반 · 1234</b></p>
-    <p class="demo" style="margin-top:4px">기록은 이 기기에 저장돼요. 같은 기기에서 다시 로그인하면 기록이 이어져요.</p>
+    <p class="demo">처음이면 학번·이름·비밀번호(숫자 4자리)를 정해서 가입해요.<br>기록은 학교 서버에 저장돼서 어느 기기에서든 이어져요.</p>
   </div>`;
 }
 let loggingIn=false;
 async function doLogin(){if(loggingIn)return;loggingIn=true;try{await doLogin2()}finally{loggingIn=false}}
+async function startSession(res,hash){setToken(res.token);location.hash=hash;await refresh()}
 async function doLogin2(){
   const r=LG.role;LG.err='';
-  if(r==='teacher'){
-    LG.g=$('#lg-g').value;LG.c=$('#lg-c').value;LG.tpw=$('#lg-tpw').value;
-    if(await sha(LG.tpw)!==DB.teacherPw){LG.err='비밀번호가 맞지 않아요.';return render()}
-    setSession({role:'teacher',cls:LG.g+'-'+LG.c});LG.tpw='';location.hash='posts';return render();
-  }
-  LG.sid=$('#lg-sid').value.trim();LG.name=$('#lg-name').value.trim().replace(/\s+/g,'');LG.pw=$('#lg-pw').value;
-  const pw2=$('#lg-pw2')?.value;
-  if(!/^[1-6](0[1-9]|1[0-5])([0-3]\d|40)$/.test(LG.sid)){LG.err='학번 5자리를 확인해 주세요. (예: 3학년 4반 15번 → 30415)';return render()}
-  if(LG.name.length<2){LG.err='이름을 적어 주세요.';return render()}
-  if(!/^\d{4}$/.test(LG.pw)){LG.err='비밀번호는 숫자 4자리예요.';return render()}
-  const s=st(LG.sid),h=await sha(LG.pw);
-  if(s){
-    if(s.name!==LG.name||s.pw!==h){LG.err='학번, 이름, 비밀번호를 다시 확인해 주세요.<br><small>비밀번호를 잊었다면 담임 선생님께 말씀드려요.</small>';LG.isNew=false;return render()}
-    setSession({role:r,sid:LG.sid});LG={...LG,pw:'',isNew:false};location.hash=r==='parent'?'child':'home';return render();
-  }
-  if(r==='parent'){LG.err='아직 가입하지 않은 학번이에요. 자녀가 먼저 학생으로 가입해야 해요.';return render()}
-  if(!LG.isNew){LG.isNew=true;return render()}
-  if(pw2!==LG.pw){LG.err='두 비밀번호가 달라요. 다시 적어 주세요.';return render()}
-  DB.students[LG.sid]={name:LG.name,pw:h,steps:{},stamps:{},missions:{},reading:[]};save();
-  setSession({role:'student',sid:LG.sid});LG={...LG,pw:'',isNew:false};location.hash='home';render();
-  setTimeout(()=>toast('🐣 반가워요! 읽고 걷고 쓰면 알이 깨어나요'),300);
+  try{
+    if(r==='teacher'){
+      LG.g=$('#lg-g').value;LG.c=$('#lg-c').value;const cls=LG.g+'-'+LG.c;
+      if(LG.tsetup){const code=$('#lg-code').value.trim(),p1=$('#lg-np').value,p2=$('#lg-np2').value;
+        if(!code){LG.err='선생님 가입 코드를 적어 주세요.';return render()}
+        if(p1.length<6){LG.err='비밀번호는 6자 이상으로 정해 주세요.';return render()}
+        if(p1!==p2){LG.err='두 비밀번호가 달라요. 다시 적어 주세요.';return render()}
+        const res=await rpc('rws_teacher_setup',{p_cls:cls,p_code:code,p_pw:p1});
+        if(res.error){LG.err=ERR[res.error]||res.error;return render()}
+        LG.tsetup=false;return startSession(res,'posts');
+      }
+      LG.tpw=$('#lg-tpw').value;if(!LG.tpw){LG.err='비밀번호를 적어 주세요.';return render()}
+      const res=await rpc('rws_login',{p_role:'teacher',p_id:cls,p_name:null,p_pin:LG.tpw});
+      if(res.needSetup){LG.tsetup=true;LG.tpw='';return render()}
+      if(res.error){LG.err=ERR[res.error]||res.error;return render()}
+      LG.tpw='';return startSession(res,'posts');
+    }
+    LG.sid=$('#lg-sid').value.trim();LG.name=$('#lg-name').value.trim().replace(/\s+/g,'');LG.pw=$('#lg-pw').value;
+    const pw2=$('#lg-pw2')?.value;
+    if(!/^[1-6](0[1-9]|1[0-5])([0-3]\d|40)$/.test(LG.sid)){LG.err='학번 5자리를 확인해 주세요. (예: 3학년 4반 15번 → 30415)';return render()}
+    if(LG.name.length<2){LG.err='이름을 적어 주세요.';return render()}
+    if(!/^\d{4}$/.test(LG.pw)){LG.err='비밀번호는 숫자 4자리예요.';return render()}
+    if(LG.isNew&&r==='student'){
+      if(pw2!==LG.pw){LG.err='두 비밀번호가 달라요. 다시 적어 주세요.';return render()}
+      const res=await rpc('rws_signup',{p_sid:LG.sid,p_name:LG.name,p_pin:LG.pw});
+      if(res.error){LG.err=ERR[res.error]||res.error;return render()}
+      LG={...LG,pw:'',isNew:false};await startSession(res,'home');setTimeout(()=>toast('🐣 반가워요! 읽고 걷고 쓰면 알이 깨어나요'),300);return;
+    }
+    const res=await rpc('rws_login',{p_role:r,p_id:LG.sid,p_name:LG.name,p_pin:LG.pw});
+    if(res.needSignup){LG.isNew=true;return render()}
+    if(res.error){LG.err=ERR[res.error]||res.error;LG.isNew=false;return render()}
+    LG={...LG,pw:'',isNew:false};return startSession(res,r==='parent'?'child':'home');
+  }catch(e){LG.err='서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.';render()}
 }
 
 /* =================== 학생: 홈 =================== */
@@ -862,7 +919,7 @@ function stampSheet(p,l){return `<h3>${p.emo} ${p.name}</h3><p class="sub">${p.d
   <div class="row mt"><button class="btn sea" data-act="stampSend" data-id="${p.id}">선생님께 보내기 📨</button><button class="btn ghost" data-act="close">다음에</button></div>`}
 document.addEventListener('change',e=>{if(e.target.id!=='stPhoto')return;const f=e.target.files[0];e.target.value='';if(!f)return;
   loadPhoto(f,560).then(u=>{stampImg=u;const p=SPOTS.find(x=>x.id===$('[data-act=stampSend]').dataset.id),n=$('#stNote').value;$('#sheet').innerHTML=stampSheet(p,null);$('#stNote').value=n}).catch(err=>toast(err.message))});
-function markSeen(){if(ME?.role!=='student')return;let ch=false;DB.stampReqs.forEach(r=>{if(r.sid===ME.sid&&r.status!=='pending'&&!r.seen){r.seen=true;ch=true}});if(ch)save()}
+function markSeen(){if(ME?.role!=='student')return;if(DB.stampReqs.some(r=>r.sid===ME.sid&&r.status!=='pending'&&!r.seen)){DB.stampReqs.forEach(r=>{if(r.status!=='pending')r.seen=true});rpc('rws_seen',{p_token:TOKEN}).catch(()=>{})}}
 
 /* =================== 학생: 읽기 =================== */
 function vRead(){
@@ -1022,11 +1079,11 @@ function vStudents(){
   return `<div class="card"><h2>👧 ${clsName(c)} 학생 현황 <small>${ids.length}명</small></h2>
     ${ids.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>이달 걸음</th><th>이달 쪽수</th><th>이달 글</th><th>하늘이</th><th></th></tr></thead><tbody>
     ${ids.map(k=>{const x=stats(k);return `<tr><td>${+k.slice(3)}</td><td>${esc(st(k).name)}</td><td>${fmt(x.mSteps)}</td><td>${fmt(x.mPages)}</td><td>${x.mPosts}</td><td>${STAGES[stageOf(x.total)].n.replace(' 하늘이','').replace('하늘이 ','')}</td>
-      <td><div class="row" style="justify-content:center;gap:4px"><button class="btn sm ghost" data-act="resetPw" data-id="${k}">비번 초기화</button>${st(k).steps[ymd()]!==undefined?`<button class="btn sm ghost" data-act="resetSteps" data-id="${k}">오늘 걸음 다시 쓰기</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">아직 가입한 학생이 없어요</div>'}
+      <td><div class="row" style="justify-content:center;gap:4px"><button class="btn sm ghost" data-act="resetPw" data-id="${k}">비번 초기화</button><button class="btn sm ghost" data-act="delStudent" data-id="${k}" style="color:#C2402F">계정 삭제</button>${st(k).steps[ymd()]!==undefined?`<button class="btn sm ghost" data-act="resetSteps" data-id="${k}">오늘 걸음 다시 쓰기</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">아직 가입한 학생이 없어요</div>'}
     <p class="sub" style="margin-top:10px">비밀번호를 잊은 학생은 ‘비번 초기화’를 누르면 0000으로 바뀌어요.</p>
   </div>
   <div class="card mt"><h2>⚙️ 관리</h2>
-    <div class="row" style="flex-wrap:nowrap"><input class="inp" id="newTpw" type="password" placeholder="새 선생님 비밀번호 (4자 이상)"><button class="btn" data-act="tpw">변경</button></div>
+    <div class="row" style="flex-wrap:nowrap"><input class="inp" id="newTpw" type="password" placeholder="새 선생님 비밀번호 (6자 이상)"><button class="btn" data-act="tpw">변경</button></div>
     ${hasDemo?`<button class="btn coral mt" data-act="clearDemo">🧹 체험용 예시 데이터 모두 지우기</button><p class="sub">실제 운영 전에 눌러 주세요. 학생들이 직접 가입한 기록은 지워지지 않아요.</p>`:''}
   </div>`;
 }
@@ -1229,7 +1286,7 @@ function render(keep){
     $('#brand').setAttribute('href','#'+NAV[ME.role][0][0]);
     if(ME.role==='teacher'){const n=DB.stampReqs.filter(r=>r.status==='pending'&&clsOf(r.sid)===ME.cls&&st(r.sid)).length;const a=$('#tabs a[data-k=check] span');if(a&&n)a.insertAdjacentHTML('beforeend',`<span class="badge-n">${n}</span>`);const m=DB.posts.filter(p=>p.img&&p.photoOk===false&&clsOf(p.sid)===ME.cls&&st(p.sid)).length;const g=$('#tabs a[data-k=posts] span');if(g&&m)g.insertAdjacentHTML('beforeend',`<span class="badge-n">${m}</span>`)}
     const nm=ME.role==='teacher'?`${clsName(ME.cls)} 선생님`:ME.role==='parent'?`${st(ME.sid).name} 보호자`:st(ME.sid).name;
-    $('#who').innerHTML=`<span class="nm">${esc(nm)}</span><button data-act="logout">로그아웃</button>`;
+    $('#who').innerHTML=`<span class="nm">${esc(nm)}</span><button data-act="reload" title="새로고침" aria-label="새로고침">↻</button><button data-act="logout">로그아웃</button>`;
     $('#app').innerHTML=VIEWS[v]();
     if(v==='walk')setTimeout(markSeen,1500);
   }else{
@@ -1242,7 +1299,7 @@ function render(keep){
   keep?window.scrollTo(0,y):window.scrollTo(0,0);
   bind();
 }
-window.addEventListener('hashchange',()=>{if(ME){bookPage=0;render()}});
+window.addEventListener('hashchange',()=>{if(ME){bookPage=0;render();refresh()}});
 function bind(){
   const ph=$('#photo');
   if(ph)ph.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;loadPhoto(f,640).then(u=>{draftImg=u;keepDraft();render(true)}).catch(err=>toast(err.message))});
@@ -1286,7 +1343,7 @@ function todayCount(k){const t=ymd(),me=ME.sid;
   if(k==='pages')return sum(st(me).reading.filter(r=>r.d===t).map(r=>r.p));
   return 0}
 /* 버튼 연타 막기: 같은 버튼은 1.2초 안에 다시 눌리지 않아요 */
-const FREE_ACTS=new Set(['star','hpick','bp','sslot','try','untry','kind','wmode','more','rsn','starter','topic','pickTitle','share','close','lgRole','anth','rgrade','zoom','visit','helper','review','stamp','reject','grade','tag','okConfirm','stepMode','pickMin','login','bkPickE','bkPickB','bkEdit','bkCancel','bkUp','bkDown','logout','anPick','anRange','anAll','anNone']);
+const FREE_ACTS=new Set(['star','hpick','bp','sslot','try','untry','kind','wmode','more','rsn','starter','topic','pickTitle','share','close','lgRole','anth','rgrade','zoom','visit','helper','review','stamp','reject','grade','tag','okConfirm','stepMode','pickMin','login','bkPickE','bkPickB','bkEdit','bkCancel','bkUp','bkDown','logout','reload','anPick','anRange','anAll','anNone']);
 const lastAct={};
 function tooFast(b){const a=b.dataset.act;if(FREE_ACTS.has(a))return false;
   const k=a+':'+(b.dataset.id||'')+(b.dataset.i||'')+(b.dataset.e||'')+(b.dataset.n||''),n=Date.now();
@@ -1338,17 +1395,18 @@ document.addEventListener('click',async e=>{
   const s=ME?.sid?st(ME.sid):null;
   switch(act){
     case 'login':doLogin();return;
-    case 'lgRole':LG={...LG,role:b.dataset.r,err:'',isNew:false};render();return;
-    case 'logout':setSession(null);draftImg=null;helper={};history.replaceState(null,'',location.pathname+location.search);render();return;
+    case 'lgRole':LG={...LG,role:b.dataset.r,err:'',isNew:false,tsetup:false};render();return;
+    case 'reload':refresh().then(()=>toast('↻ 새로 불러왔어요'));return;
+    case 'logout':if(TOKEN)rpc('rws_logout',{p_token:TOKEN}).catch(()=>{});setToken(null);DB=emptyDB();setSession(null);draftImg=null;helper={};history.replaceState(null,'',location.pathname+location.search);render();return;
     case 'close':closeModal();return;
     case 'okConfirm':{const f=pendingOk;pendingOk=null;closeModal();if(f)await f();render(true);return}
     /* 걷기 */
     case 'setSteps':{if(s.steps[ymd()]!==undefined){toast('🔒 오늘 걸음은 이미 기록했어요. 내일 다시 기록해요');return}const raw=$('#stepIn').value.trim(),v=parseInt(raw,10);if(!raw){toast('걸음 수를 적어 주세요');$('#stepIn').focus();return}if(isNaN(v)||v<0||v>50000){toast('0~50,000 사이 숫자를 적어 주세요');return}
-      const me=ME.sid;confirmBox(`👣 오늘 걸음을 <b>${fmt(v)}걸음</b>으로 기록할까요?<br><small class="sub">한 번 기록하면 오늘은 고칠 수 없어요.</small>`,()=>{const S2=st(me);if(S2.steps[ymd()]!==undefined)return;S2.steps[ymd()]=v;bossHit=true;save();toast(`👣 ${fmt(v)}걸음! 비행기가 ${fmt(v/STEP_PER_KM)}km 날았어요`)},'기록하기');return}
+      const me=ME.sid;confirmBox(`👣 오늘 걸음을 <b>${fmt(v)}걸음</b>으로 기록할까요?<br><small class="sub">한 번 기록하면 오늘은 고칠 수 없어요.</small>`,()=>{const S2=st(me);if(S2.steps[ymd()]!==undefined)return;bossHit=true;return srv('rws_steps',{p_steps:v,p_minutes:null},`👣 ${fmt(v)}걸음! 비행기가 ${fmt(v/STEP_PER_KM)}km 날았어요`)},'기록하기');return}
     case 'stepMode':stepMode=b.dataset.k;break;
     case 'pickMin':{const i=$('#minIn');i.value=b.dataset.m;i.dispatchEvent(new Event('input'));return}
     case 'setMinutes':{if(s.steps[ymd()]!==undefined){toast('🔒 오늘 걸음은 이미 기록했어요. 내일 다시 기록해요');return}const raw=$('#minIn').value.trim(),m=parseInt(raw,10);if(!raw){toast('걸은 시간을 적어 주세요');$('#minIn').focus();return}if(isNaN(m)||m<1||m>180){toast('걸은 시간은 1분~180분 사이로 적어 주세요');return}
-      const v=m*STEPS_PER_MIN,me=ME.sid;confirmBox(`⏱️ 오늘 <b>${m}분</b>(약 ${fmt(v)}걸음) 걸었다고 기록할까요?<br><small class="sub">한 번 기록하면 오늘은 고칠 수 없어요.</small>`,()=>{const S2=st(me);if(S2.steps[ymd()]!==undefined)return;S2.steps[ymd()]=v;(S2.walkMin||(S2.walkMin={}))[ymd()]=m;bossHit=true;save();toast(`⏱️ ${m}분 걸었어요! 약 ${fmt(v)}걸음으로 기록했어요`)},'기록하기');return}
+      const v=m*STEPS_PER_MIN,me=ME.sid;confirmBox(`⏱️ 오늘 <b>${m}분</b>(약 ${fmt(v)}걸음) 걸었다고 기록할까요?<br><small class="sub">한 번 기록하면 오늘은 고칠 수 없어요.</small>`,()=>{const S2=st(me);if(S2.steps[ymd()]!==undefined)return;bossHit=true;return srv('rws_steps',{p_steps:null,p_minutes:m},`⏱️ ${m}분 걸었어요! 약 ${fmt(v)}걸음으로 기록했어요`)},'기록하기');return}
     case 'mission':{const k=ymd(),a=s.missions[k]||(s.missions[k]=[]),i=b.dataset.i;const j=a.map(String).indexOf(i);if(j>=0)a.splice(j,1);else{a.push(i);const n=a.filter(x=>dailyMissions().some(m=>m.id===String(x))).length;toast(n>=3?`🎯 오늘 미션 완료! 보너스 ${fmt(MISSION_STEPS)}걸음 더!`:`👍 미션 완료! 보너스 ${fmt(MISSION_STEPS)}걸음`);bossHit=true}break}
     case 'stamp':{const p=SPOTS.find(x=>x.id===b.dataset.id);if(s.stamps[p.id]){toast(`${p.emo} ${short(s.stamps[p.id])}에 받은 스탬프예요`);return}
       const l=DB.stampReqs.filter(r=>r.sid===ME.sid&&r.spot===p.id).sort((a,b)=>b.id-a.id)[0];
@@ -1356,26 +1414,25 @@ document.addEventListener('click',async e=>{
       stampImg=null;openModal(stampSheet(p,l));return}
     case 'stampSend':{const p=SPOTS.find(x=>x.id===b.dataset.id);if(!stampImg){toast('📷 인증 사진을 먼저 골라 주세요');return}if(todayCount('stampReq')>=LIMIT.stampReq){toast(`스탬프 인증은 하루 ${LIMIT.stampReq}번까지 보낼 수 있어요`);return}
       {const nt=($('#stNote').value||'').trim();if(nt&&badText(nt)){toast('한마디는 낱말로 써 주세요 (안 써도 괜찮아요)');return}}
-      DB.stampReqs.push({id:DB.nextId++,sid:ME.sid,spot:p.id,img:stampImg,note:($('#stNote').value||'').trim().slice(0,40),d:ymd(),status:'pending'});clearAuto('stNote-'+p.id);stampImg=null;closeModal();toast('📨 선생님께 보냈어요! 확인되면 스탬프가 찍혀요');break}
-    case 'approve':{const r=DB.stampReqs.find(x=>x.id==b.dataset.id);r.status='ok';r.seen=false;r.done=ymd();st(r.sid).stamps[r.spot]=ymd();toast(`✅ ${st(r.sid).name} 학생에게 스탬프를 줬어요`);break}
+      {const img=stampImg,note=($('#stNote').value||'').trim().slice(0,40);closeModal();srv('rws_stamp_req',{p_spot:p.id,p_img:img,p_note:note},'📨 선생님께 보냈어요! 확인되면 스탬프가 찍혀요').then(ok=>{if(ok){clearAuto('stNote-'+p.id);stampImg=null}})}return}
+    case 'approve':{srv('rws_t_stamp',{p_id:+b.dataset.id,p_ok:true,p_reason:null},'✅ 스탬프를 찍어 줬어요');return}
     case 'reject':{const r=DB.stampReqs.find(x=>x.id==b.dataset.id);openModal(`<h3>↺ 다시 찍어 오기</h3><p class="sub">학생에게 보여 줄 이유를 골라 주세요</p>
       <div class="chips" style="margin:10px 0">${['장소가 잘 보이지 않아요','사진이 흐려요','다른 장소 같아요','안전한 길로 다시 다녀와요'].map(t=>`<button class="chip" data-act="rsn" data-t="${t}">${t}</button>`).join('')}</div>
       <input class="inp" id="rjReason" maxlength="40" placeholder="직접 쓰기 (선택)"><div class="row" style="margin-top:12px"><button class="btn coral" data-act="rejectOk" data-id="${r.id}">보내기</button><button class="btn ghost" data-act="close">취소</button></div>`);return}
     case 'rsn':$('#rjReason').value=b.dataset.t;return;
-    case 'rejectOk':{const r=DB.stampReqs.find(x=>x.id==b.dataset.id);r.status='no';r.seen=false;r.reason=$('#rjReason').value.trim();closeModal();toast('↺ 다시 찍어 오도록 알려 줬어요');break}
+    case 'rejectOk':{const reason=$('#rjReason').value.trim();closeModal();srv('rws_t_stamp',{p_id:+b.dataset.id,p_ok:false,p_reason:reason},'↺ 다시 찍어 오도록 알려 줬어요');return}
     case 'zoom':{const r=DB.stampReqs.find(x=>x.id==b.dataset.id);openModal(`<img src="${r.img}" alt="인증 사진" style="width:100%;border-radius:14px"><button class="btn ghost wide mt" data-act="close">닫기</button>`);return}
     /* 읽기 */
     case 'pickBook':{$('#bkT').value=b.dataset.t;$('#bkP').focus();$('#bkT').scrollIntoView({behavior:'smooth',block:'center'});return}
     case 'logBook':{const t=$('#bkT').value.trim(),p=parseInt($('#bkP').value,10);if(!t){toast('책 제목을 적어 주세요');$('#bkT').focus();return}if(!realWord(t)){toast('책 제목을 바르게 적어 주세요');return}if(!(p>0&&p<=300)){toast('쪽수는 1~300 사이로 적어 주세요');$('#bkP').focus();return}
       if(todayCount('pages')+p>LIMIT.pages){toast(`하루에 기록할 수 있는 쪽수는 ${LIMIT.pages}쪽까지예요`);return}clearAuto('bkT','bkP');
-      const was=stats(ME.sid).pages;s.reading.push({t,p,d:ymd()});const nb=BADGES.find(x=>x.km>was&&x.km<=was+p);toast(nb?`🏅 새 뱃지 ‘${nb.n}’!`:`🛫 ${p}km 날았어요!`);
-      save();render(true);setTimeout(()=>openModal(reviewForm(t)),500);stageCheck(before);return}
+      const was=stats(ME.sid).pages;srv('rws_reading',{p_title:t,p_pages:p}).then(ok=>{if(!ok)return;const nb=BADGES.find(x=>x.km>was&&x.km<=was+p);toast(nb?`🏅 새 뱃지 ‘${nb.n}’!`:`🛫 ${p}km 날았어요!`);setTimeout(()=>openModal(reviewForm(t)),500);stageCheck(before)});return}
     case 'review':openModal(reviewForm(''));return;
     case 'star':{document.querySelectorAll('#sp button').forEach((x,i)=>x.classList.toggle('on',i<+b.dataset.s));$('#sp').dataset.v=b.dataset.s;return}
     case 'revOk':{const t=$('#rt').value.trim(),x=$('#rx').value.trim();if(!t||!x){toast('책 제목과 한 줄 평을 써 주세요');return}if(!realWord(t)){toast('책 제목을 바르게 적어 주세요');return}
       {const bt=badText(x);if(bt){toast(bt);return}if(plain(x).length<10){toast('한 줄 평은 10자 이상 써 주세요');return}if(todayCount('review')>=LIMIT.review){toast(`한 줄 평은 하루 ${LIMIT.review}개까지 쓸 수 있어요`);return}}clearAuto('rx');
-      DB.reviews.push({id:DB.nextId++,sid:ME.sid,t,s:+$('#sp').dataset.v,x,likes:[],d:ymd()});closeModal();toast('💬 친구들에게 추천했어요!');if(cur()!=='read')location.hash='read';break}
-    case 'like':{const r=DB.reviews.find(x=>x.id==b.dataset.id);const i=r.likes.indexOf(ME.sid);i<0?r.likes.push(ME.sid):r.likes.splice(i,1);break}
+      {const stars=+$('#sp').dataset.v;closeModal();srv('rws_review',{p_title:t,p_stars:stars,p_text:x},'💬 친구들에게 추천했어요!')}return}
+    case 'like':{srv('rws_like',{p_id:+b.dataset.id});return}
     /* 쓰기 */
     case 'kind':wKind=b.dataset.k;keepDraft();break;
     case 'helper':openModal(helperSheet());return;
@@ -1399,37 +1456,30 @@ document.addEventListener('click',async e=>{
         post={kind:'독서 기록',title,img:null,emo:'📖',bg:'linear-gradient(160deg,#D6E8FF,#F0F7FF)',msg:'📖 독서 기록을 올렸어요!'}}
       else post={kind:'자유 글',title,img:draftImg,emo:'✍️',bg:'linear-gradient(160deg,#ECE8FF,#F7F5FF)',msg:'✍️ 글을 올렸어요!'};
       const msg=post.msg;delete post.msg;
-      DB.posts.push({id:DB.nextId++,sid:ME.sid,...post,x,d:ymd(),cm:[],book:true,share:wShare,stk:{},photoOk:post.img?false:true});
-      draftImg=null;lsSet(dKey('draft'),'');lsSet(dKey('title'),'');lsSet(dKey('img'),'');toast(msg);break}
+      srv('rws_post',{p_post:{...post,x,share:wShare}},msg).then(ok=>{if(ok){draftImg=null;lsSet(dKey('draft'),'');lsSet(dKey('title'),'');lsSet(dKey('img'),'');render(true);stageCheck(before)}});return}
     /* 댓글 · 문집 */
     case 'comment':{if(ME.role==='student')return;const p=DB.posts.find(x=>x.id==b.dataset.id),v=$('#cm-'+p.id).value.trim();if(!v){toast('댓글을 적어 주세요');return}if(!realWord(v)){toast('댓글을 낱말로 적어 주세요');return}clearAuto('cm-'+p.id);
       if(ME.role==='parent'&&p.sid!==ME.sid)return;
-      p.cm.push(ME.role==='parent'?{role:'parent',from:st(ME.sid).name+' 보호자',x:v,d:ymd()}:{role:'teacher',from:'담임 선생님',x:v,d:ymd()});toast('💬 댓글을 남겼어요');break}
-    case 'photoOk':{if(ME.role!=='teacher')return;const p=DB.posts.find(x=>x.id==b.dataset.id);p.photoOk=true;toast('📷 사진을 확인했어요. 이제 친구들에게 보여요');break}
-    case 'photoDel':{if(ME.role!=='teacher')return;const p=DB.posts.find(x=>x.id==b.dataset.id);p.img=null;p.photoOk=true;toast('사진을 내렸어요. 글은 그대로 남아요');break}
-    case 'inbook':{const p=DB.posts.find(x=>x.id==b.dataset.id);p.book=!p.book;break}
-    case 'publish':{if(ME.role!=='teacher')return;const ps0=DB.posts.filter(p=>clsOf(p.sid)===ME.cls&&p.book&&st(p.sid)).sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id);
-      if(!ps0.length){toast('문집에 실을 글을 골라 주세요');return}
-      const ps=ps0.map(p=>({who:st(p.sid).name,kind:p.kind,title:p.title||'',img:p.photoOk===false?null:p.img,emo:p.emo,bg:p.bg,x:p.x,d:p.d}));
-      const title=($('#anT').value||'').trim()||`${+ym().slice(5)}월 읽걷쓰 문집`;
-      const id='a'+DB.nextId++;DB.anthologies.push({id,cls:ME.cls,title,month:ym(),date:ymd(),posts:ps});clearAuto('anT');anthSel=id;bookPage=0;toast(`📕 『${title}』 ${ps.length}편을 발행했어요!`);break}
+      srv('rws_comment',{p_post:p.id,p_text:v},'💬 댓글을 남겼어요');return}
+    case 'photoOk':{if(ME.role!=='teacher')return;srv('rws_t_post',{p_id:+b.dataset.id,p_book:null,p_photo:'ok'},'📷 사진을 확인했어요. 이제 친구들에게 보여요');return}
+    case 'photoDel':{if(ME.role!=='teacher')return;srv('rws_t_post',{p_id:+b.dataset.id,p_book:null,p_photo:'del'},'사진을 내렸어요. 글은 그대로 남아요');return}
+    case 'inbook':{const p=DB.posts.find(x=>x.id==b.dataset.id);if(!p)return;srv('rws_t_post',{p_id:p.id,p_book:!p.book,p_photo:null});return}
+    case 'publish':{if(ME.role!=='teacher')return;const title=($('#anT').value||'').trim();srv('rws_t_publish',{p_title:title}).then(r=>{if(r){clearAuto('anT');anthSel=r.id;bookPage=0;toast(`📕 문집 ${r.count}편을 발행했어요!`);render(true)}});return}
     case 'anRange':anthRange=b.dataset.k;break;
-    case 'anPick':{const p=DB.posts.find(x=>x.id==b.dataset.id);if(!p)return;p.book=b.checked;save();const h=$('[data-act=publish]'),n=DB.posts.filter(x=>clsOf(x.sid)===ME.cls&&x.book&&st(x.sid)).length;if(h){h.textContent=`📕 고른 글 ${n}편으로 문집 발행하기`;h.disabled=!n}const sm=document.querySelector('.card h2 small');if(sm)sm.textContent=`고른 글 ${n}편`;return}
-    case 'anAll':case 'anNone':{const m=ym(),pm=prevYm();DB.posts.filter(p=>clsOf(p.sid)===ME.cls&&(anthRange==='all'||p.d.startsWith(anthRange==='month'?m:pm))).forEach(p=>p.book=act==='anAll');break}
+    case 'anPick':{const p=DB.posts.find(x=>x.id==b.dataset.id);if(!p)return;p.book=b.checked;rpc('rws_t_post',{p_token:TOKEN,p_id:p.id,p_book:b.checked,p_photo:null}).catch(netErr);const h=$('[data-act=publish]'),n=DB.posts.filter(x=>clsOf(x.sid)===ME.cls&&x.book&&st(x.sid)).length;if(h){h.textContent=`📕 고른 글 ${n}편으로 문집 발행하기`;h.disabled=!n}const sm=document.querySelector('.card h2 small');if(sm)sm.textContent=`고른 글 ${n}편`;return}
+    case 'anAll':case 'anNone':{const m=ym(),pm=prevYm();const ps=DB.posts.filter(p=>clsOf(p.sid)===ME.cls&&(anthRange==='all'||p.d.startsWith(anthRange==='month'?m:pm)));srv('rws_t_book_many',{p_ids:ps.map(p=>p.id),p_book:act==='anAll'});return}
     case 'anDel':{if(ME.role!=='teacher')return;const id=b.dataset.m,a=DB.anthologies.find(x=>String(anthId(x))===id&&x.cls===ME.cls);if(!a)return;
-      confirmBox(`『${esc(anthTitle(a))}』 문집을 지울까요? 학생과 학부모 화면에서도 사라져요.`,()=>{DB.anthologies=DB.anthologies.filter(x=>x!==a);anthSel=null;save();toast('문집을 지웠어요')},'지우기');return}
+      confirmBox(`『${esc(anthTitle(a))}』 문집을 지울까요? 학생과 학부모 화면에서도 사라져요.`,()=>{anthSel=null;return srv('rws_t_anth_del',{p_id:id},'문집을 지웠어요')},'지우기');return}
     case 'anth':anthSel=b.dataset.m;bookPage=0;break;
     case 'share':wShare=b.checked;return;
-    case 'stk':{const p=DB.posts.find(x=>x.id==b.dataset.id);if(!p||p.sid===ME.sid)return;p.stk=p.stk||{};const a=p.stk[b.dataset.e]||(p.stk[b.dataset.e]=[]);const i=a.indexOf(ME.sid),w=st(p.sid);
-      if(i>=0){a.splice(i,1);w.bonus=Math.max(0,(w.bonus||0)-STK_MILE)}else{a.push(ME.sid);w.bonus=(w.bonus||0)+STK_MILE;toast(`${b.dataset.e} 스티커를 붙였어요! ${w.name}에게 ${STK_MILE}마일 선물`)}break}
+    case 'stk':{srv('rws_sticker',{p_post:+b.dataset.id,p_emo:b.dataset.e}).then(r=>{if(r&&r.added)toast(`${b.dataset.e} 스티커를 붙였어요! 친구에게 ${STK_MILE}마일 선물`)});return}
     case 'visit':{if(e.target.closest('button'))return;const k=b.dataset.id,f=st(k),x=stats(k),d=DB.highfives.some(h=>h.from===ME.sid&&h.to===k&&h.d===ymd());
       const recv=DB.highfives.filter(h=>h.to===k).length;
       openModal(`<div style="text-align:center">${hnOf(k,200)}<h3 style="margin-top:4px">${esc(f.name)}의 ${STAGES[stageOf(x.total)].n}</h3>
         <div class="lv" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px"><span class="pill">📚 Lv.${lv(x.r)}</span><span class="pill sea">👟 Lv.${lv(x.w)}</span><span class="pill coral">✏️ Lv.${lv(x.wr)}</span><span class="pill sun">✋ ${recv}</span></div>
         ${d?'<p class="sub">오늘은 이미 하이파이브했어요. 내일 또 놀러 와요!</p><button class="btn ghost wide" data-act="close">닫기</button>':`<button class="btn sun wide" data-act="hf" data-id="${k}">👋 하이파이브!</button><button class="btn ghost wide" style="margin-top:8px" data-act="close">닫기</button>`}</div>`);return}
-    case 'hf':{const k=b.dataset.id,t=ymd();if(DB.highfives.some(h=>h.from===ME.sid&&h.to===k&&h.d===t)){closeModal();return}
-      DB.highfives.push({from:ME.sid,to:k,d:t});s.bonus=(s.bonus||0)+HF_MILE;st(k).bonus=(st(k).bonus||0)+HF_MILE;closeModal();toast(`✋ 짝! ${st(k).name}와 하이파이브! 둘 다 ${HF_MILE}마일`);break}
-    case 'bossReward':{const B=bossInfo(clsOf(ME.sid));if(B.left)return;s.bossClaim=s.bossClaim||{};if(s.bossClaim[B.w])return;s.bossClaim[B.w]=true;s.bonus=(s.bonus||0)+BOSS_MILE;toast(`🎁 ${B.name} 격파 보상 ${BOSS_MILE}마일!`);break}
+    case 'hf':{const k=b.dataset.id;closeModal();srv('rws_highfive',{p_to:k},`✋ 짝! ${josa(st(k).name,'과','와')} 하이파이브! 둘 다 ${HF_MILE}마일`);return}
+    case 'bossReward':{const B=bossInfo(clsOf(ME.sid));if(B.left)return;srv('rws_boss_claim',{p_week:B.w},`🎁 ${B.name} 격파 보상 ${BOSS_MILE}마일!`);return}
     case 'sslot':shopSlot=b.dataset.k;break;
     case 'try':{if(e.target.closest('button'))return;tryOn=tryOn===b.dataset.id?null:b.dataset.id;const own=(s.inv||[]).includes(tryOn);if(tryOn&&own){(s.eq||(s.eq={}))[ITEM[tryOn].slot]=tryOn;tryOn=null;save()}render(true);window.scrollTo({top:0,behavior:'smooth'});return}
     case 'untry':tryOn=null;break;
@@ -1440,8 +1490,8 @@ document.addEventListener('click',async e=>{
     case 'rgrade':rankGrade=b.dataset.g==='all'?'all':+b.dataset.g;break;
     case 'bp':bookPage+=+b.dataset.d;break;
     /* 선생님 관리 */
-    case 'resetPw':{const id=b.dataset.id;confirmBox(`${esc(st(id).name)} 학생의 비밀번호를 0000으로 바꿀까요?`,async()=>{st(id).pw=await sha('0000');save();toast('🔑 0000으로 바꿨어요')},'바꾸기');return}
-    case 'resetSteps':{if(ME.role!=='teacher')return;const id=b.dataset.id,S2=st(id);confirmBox(`${esc(S2.name)} 학생의 오늘 걸음(${fmt(S2.steps[ymd()]||0)}걸음)을 지우고 다시 쓸 수 있게 할까요?`,()=>{delete S2.steps[ymd()];if(S2.walkMin)delete S2.walkMin[ymd()];save();toast('↺ 오늘 걸음을 다시 쓸 수 있어요')},'지우기');return}
+    case 'resetPw':{const id=b.dataset.id;confirmBox(`${esc(st(id).name)} 학생의 비밀번호를 0000으로 바꿀까요?`,()=>srv('rws_t_reset_pin',{p_sid:id},'🔑 0000으로 바꿨어요'),'바꾸기');return}
+    case 'resetSteps':{if(ME.role!=='teacher')return;const id=b.dataset.id,S2=st(id);confirmBox(`${esc(S2.name)} 학생의 오늘 걸음(${fmt(S2.steps[ymd()]||0)}걸음)을 지우고 다시 쓸 수 있게 할까요?`,()=>srv('rws_t_reset_steps',{p_sid:id},'↺ 오늘 걸음을 다시 쓸 수 있어요'),'지우기');return}
     case 'bkPickE':{$('#bkEmo').dataset.v=b.dataset.e;document.querySelectorAll('#bkEmo .chip').forEach(x=>x.classList.toggle('on',x===b));return}
     case 'bkPickB':{$('#bkBg').dataset.v=b.dataset.e;document.querySelectorAll('#bkBg .chip').forEach(x=>x.classList.toggle('on',x===b));return}
     case 'bkEdit':bkEdit=+b.dataset.n;render(true);$('#bkNT').scrollIntoView({behavior:'smooth',block:'center'});return;
@@ -1451,11 +1501,12 @@ document.addEventListener('click',async e=>{
       const L=bookListOf(ME.cls).slice(),book={t,a,note,emo:$('#bkEmo').dataset.v,bg:$('#bkBg').dataset.v};
       if(bkEdit===null){if(L.length>=40){toast('추천 도서는 40권까지 넣을 수 있어요');return}if(L.some(x=>x.t.replace(/\s/g,'')===t.replace(/\s/g,''))){toast('이미 목록에 있는 책이에요');return}L.push(book);toast(`📚 『${t}』${josa(t,'을','를').slice(t.length)} 추천 도서에 넣었어요`)}
       else{L[bkEdit]=book;toast('✏️ 책 정보를 고쳤어요')}
-      (DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;break}
-    case 'bkDel':{if(ME.role!=='teacher')return;const i=+b.dataset.n,L=bookListOf(ME.cls).slice(),bk=L[i];confirmBox(`『${esc(bk.t)}』${josa(bk.t,'을','를').slice(bk.t.length)} 추천 도서에서 뺄까요?`,()=>{L.splice(i,1);(DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;save();toast('추천 도서에서 뺐어요')},'빼기');return}
-    case 'bkUp':case 'bkDown':{if(ME.role!=='teacher')return;const i=+b.dataset.n,j=act==='bkUp'?i-1:i+1,L=bookListOf(ME.cls).slice();if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];(DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;break}
-    case 'bkReset':{if(ME.role!=='teacher')return;confirmBox('학년 기본 추천 도서로 되돌릴까요? 선생님이 고친 목록은 사라져요.',()=>{if(DB.bookLists)delete DB.bookLists[ME.cls];bkEdit=null;save();toast('↺ 기본 목록으로 되돌렸어요')},'되돌리기');return}
-    case 'tpw':{const v=$('#newTpw').value;if(v.length<4){toast('4자 이상으로 정해 주세요');return}DB.teacherPw=await sha(v);toast('🔒 선생님 비밀번호를 바꿨어요');break}
+      (DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;pushBooks(L);break}
+    case 'bkDel':{if(ME.role!=='teacher')return;const i=+b.dataset.n,L=bookListOf(ME.cls).slice(),bk=L[i];confirmBox(`『${esc(bk.t)}』${josa(bk.t,'을','를').slice(bk.t.length)} 추천 도서에서 뺄까요?`,()=>{L.splice(i,1);(DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;pushBooks(L);save();toast('추천 도서에서 뺐어요')},'빼기');return}
+    case 'bkUp':case 'bkDown':{if(ME.role!=='teacher')return;const i=+b.dataset.n,j=act==='bkUp'?i-1:i+1,L=bookListOf(ME.cls).slice();if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];(DB.bookLists||(DB.bookLists={}))[ME.cls]=L;bkEdit=null;pushBooks(L);break}
+    case 'bkReset':{if(ME.role!=='teacher')return;confirmBox('학년 기본 추천 도서로 되돌릴까요? 선생님이 고친 목록은 사라져요.',()=>{if(DB.bookLists)delete DB.bookLists[ME.cls];bkEdit=null;pushBooks(null);toast('↺ 기본 목록으로 되돌렸어요')},'되돌리기');return}
+    case 'tpw':{const v=$('#newTpw').value;if(v.length<6){toast('6자 이상으로 정해 주세요');return}srv('rws_t_pw',{p_pw:v},'🔒 선생님 비밀번호를 바꿨어요');return}
+    case 'delStudent':{const id=b.dataset.id;confirmBox(`${esc(st(id).name)} 학생의 계정과 모든 기록을 지울까요? 되돌릴 수 없어요.`,()=>srv('rws_t_delete_student',{p_sid:id},'계정을 지웠어요'),'지우기');return}
     case 'clearDemo':{confirmBox('체험용 예시 학생·글·문집·다른 반 점수를 모두 지울까요?',()=>{const ids=Object.keys(DB.students).filter(k=>DB.students[k].demo);ids.forEach(k=>delete DB.students[k]);
       DB.posts=DB.posts.filter(p=>!ids.includes(p.sid));DB.reviews=DB.reviews.filter(r=>!ids.includes(r.sid));DB.reviews.forEach(r=>r.likes=r.likes.filter(x=>!ids.includes(x)));DB.anthologies=DB.anthologies.filter(a=>!a.demo);DB.demoClasses=[];DB.demoCleared=true;DB.stampReqs=(DB.stampReqs||[]).filter(r=>!r.demo&&!ids.includes(r.sid));DB.highfives=(DB.highfives||[]).filter(h=>!ids.includes(h.from)&&!ids.includes(h.to));DB.posts.forEach(p=>{if(p.stk)for(const k in p.stk)p.stk[k]=p.stk[k].filter(x=>!ids.includes(x))});save();toast('🧹 예시 데이터를 지웠어요')},'지우기');return}
     default:return;
@@ -1465,17 +1516,11 @@ document.addEventListener('click',async e=>{
 
 /* =================== 시작 =================== */
 (async()=>{
-  DB=Store.load();
-  if(DB&&DB.v===3){DB.v=5;Store.save(DB)}
-  if(DB&&DB.v===4){migrate5(DB);Store.save(DB)}
-  if(!DB||DB.v!==5){DB=await seedDB();Store.save(DB)}
-  if(!DB.demoClasses&&!DB.demoCleared){DB.demoClasses=genDemoClasses();Store.save(DB)}
-  DB.highfives=DB.highfives||[];
-  if(!DB.hfSeeded&&!DB.demoCleared&&DB.students['30401']?.demo){DB.hfSeeded=true;const t=ymd();DB.highfives.push({from:'30401',to:'30400',d:t},{from:'30403',to:'30400',d:t});const p=DB.posts.find(x=>x.sid==='30400');if(p){p.stk={'👏':['30401','30402'],'💖':['30403']}}const t2=dayThisMonth(new Date().getDate());DB.students['30401'].steps[t2]=(DB.students['30401'].steps[t2]||0)+9000;DB.students['30402'].reading.push({t:'긴긴밤',p:60,d:t2});Store.save(DB)}
-  if(!DB.stampReqs){DB.stampReqs=[];if(!DB.demoCleared&&DB.students['30401']?.demo){DB.stampReqs.push({id:DB.nextId++,sid:'30401',spot:'seaside',img:null,note:'바다가 반짝반짝했어요!',d:ymd(),status:'pending',demo:true},{id:DB.nextId++,sid:'30402',spot:'library',img:null,note:'',d:ymd(),status:'pending',demo:true})}Store.save(DB)}
-  try{ME=JSON.parse(sessionStorage.getItem(SESKEY))}catch(e){ME=null}
-  render();
+  DB=emptyDB();TOKEN=getToken();
+  if(TOKEN){$('#app').innerHTML='<div class="empty" style="padding:80px 0">✈️ 기록을 불러오는 중이에요…</div>';await refresh();if(!ME)render()}
+  else render();
 })();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME)refresh()});
 </script>
 </body>
 </html>
