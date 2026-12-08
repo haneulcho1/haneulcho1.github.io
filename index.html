@@ -28,9 +28,13 @@ a{color:var(--sky-d)}
 /* 상단 */
 .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .top-in{max-width:880px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 16px}
-.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;flex-shrink:0;min-width:0}
 .logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--sky),var(--sea));display:grid;place-items:center;color:#fff;font-size:18px}
-.brand b{font-family:'Jua';font-size:19px}
+.brand b{font-family:'Jua';font-size:19px;white-space:nowrap;word-break:keep-all}
+.tabs a,.who{white-space:nowrap}.who{flex-shrink:0}
+@media (min-width:721px){.tabs{min-width:0;flex-wrap:wrap;justify-content:flex-end}}
+@media (min-width:721px) and (max-width:1180px){.brand b{display:none}}
+@media (min-width:1181px){.top-in{max-width:1120px}}
 .tabs{display:flex;gap:4px;margin-left:auto}
 .tabs a{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--ink-2);font-size:16px}
 .tabs a i{font-style:normal}
@@ -349,7 +353,6 @@ details summary{cursor:pointer;color:var(--sky-d);font-size:14px;margin-top:12px
 .notice{display:flex;gap:8px;align-items:flex-start;background:#FFF4DC;border:2px solid #FFE1A1;border-radius:18px;padding:12px 14px;margin:0 0 14px;font-size:15.5px;line-height:1.5}
 .notice.warn{background:#FFEDE8;border-color:#FFC9BC}
 .linkbtn{background:none;border:0;padding:2px 4px;color:var(--ink-2);text-decoration:underline;font:inherit;cursor:pointer}
-.brand b{white-space:nowrap}
 .adtiles{grid-template-columns:repeat(3,1fr)}
 .bar{height:8px;background:#E9F1F9;border-radius:6px;overflow:hidden;min-width:50px}.bar i{display:block;height:100%;background:#58B4F0;border-radius:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -1390,7 +1393,7 @@ function render(keep){
     $('#tabs').innerHTML=NAV[ME.role].map(([k,e,l])=>`<a href="#${k}" data-k="${k}" class="${k===v||(v==='book'&&k==='write'&&ME.role==='student')||(v==='shop'&&k==='home')||(v==='rank'&&k==='together'&&ME.role==='student')?'on':''}"><i>${e}</i><span>${l}</span></a>`).join('');
     $('#brand').setAttribute('href','#'+NAV[ME.role][0][0]);
     if(ME.role==='teacher'){const n=DB.stampReqs.filter(r=>r.status==='pending'&&clsOf(r.sid)===ME.cls&&st(r.sid)).length;const a=$('#tabs a[data-k=check] span');if(a&&n)a.insertAdjacentHTML('beforeend',`<span class="badge-n">${n}</span>`);const m=DB.posts.filter(p=>p.img&&p.photoOk===false&&clsOf(p.sid)===ME.cls&&st(p.sid)).length;const g=$('#tabs a[data-k=posts] span');if(g&&m)g.insertAdjacentHTML('beforeend',`<span class="badge-n">${m}</span>`)}
-    const nm=ME.role==='admin'?'🏫 학교 관리자':ME.role==='teacher'?`${clsName(ME.cls)} 선생님`:ME.role==='parent'?`${st(ME.sid).name} 보호자`:st(ME.sid).name;
+    const nm=ME.role==='admin'?'관리자':ME.role==='teacher'?`${clsName(ME.cls)} 선생님`:ME.role==='parent'?`${st(ME.sid).name} 보호자`:st(ME.sid).name;
     $('#who').innerHTML=`<span class="nm">${esc(nm)}</span><button data-act="reload" title="새로고침" aria-label="새로고침">↻</button><button data-act="logout">로그아웃</button>`;
     $('#app').innerHTML=VIEWS[v]();
     if(DB.notice&&ME.role!=='admin'&&NAV[ME.role][0][0]===v)$('#app').insertAdjacentHTML('afterbegin',`<div class="notice">📢 <span>${esc(DB.notice)}</span></div>`);
