@@ -82,7 +82,7 @@ declare tok text := encode(extensions.gen_random_bytes(24), 'hex');
 begin
   delete from rws.sessions where exp < now();
   insert into rws.sessions(token, role, sid, cls, exp)
-  values (tok, p_role, p_sid, p_cls, now() + case when p_role = 'teacher' then interval '7 days' else interval '1 day' end);
+  values (tok, p_role, p_sid, p_cls, now() + case when p_role = 'teacher' then interval '7 days' when p_role = 'admin' then interval '12 hours' else interval '1 day' end);
   return jsonb_build_object('token', tok, 'role', p_role, 'sid', p_sid, 'cls', p_cls);
 end $$;
 
@@ -116,6 +116,16 @@ language plpgsql security definer set search_path = rws, extensions, public as $
 declare st rws.students; t rws.teachers; v_k text := p_role || ':' || coalesce(p_id,'');
 begin
   if rws.locked(v_k) then return jsonb_build_object('error','LOCKED'); end if;
+  if p_role = 'admin' then
+    declare h text;
+    begin
+      select v into h from rws.settings where k = 'admin';
+      if h is null then return jsonb_build_object('error','NOADMIN'); end if;
+      if h <> extensions.crypt(coalesce(p_pin,''), h) then perform rws.fail(v_k); return jsonb_build_object('error','WRONG'); end if;
+      delete from rws.fails where k = v_k;
+      return rws.new_session('admin', null, '*');
+    end;
+  end if;
   if p_role = 'teacher' then
     select * into t from rws.teachers where cls = p_id;
     if not found then return jsonb_build_object('needSetup', true); end if;
@@ -195,7 +205,10 @@ language plpgsql security definer set search_path = rws, extensions, public as $
 declare s rws.sessions; td date := rws.today(); res jsonb;
 begin
   s := rws.sess(p_token);
-  if s.role = 'teacher' then
+  if s.role = 'admin' then
+    res := jsonb_build_object('students','{}'::jsonb,'posts','[]'::jsonb,'reviews','[]'::jsonb,'stampReqs','[]'::jsonb,'highfives','[]'::jsonb,
+                              'board', rws.board(), 'admin', rws.admin_overview());
+  elsif s.role = 'teacher' then
     res := jsonb_build_object(
       'students', (select coalesce(jsonb_object_agg(sid, data || jsonb_build_object('name', name)), '{}'::jsonb) from rws.students where cls = s.cls),
       'posts', (select coalesce(jsonb_agg(rws.post_json(p, true) order by p.id), '[]'::jsonb) from rws.posts p where p.cls = s.cls),
@@ -228,7 +241,9 @@ begin
     'me', jsonb_build_object('role', s.role, 'sid', s.sid, 'cls', s.cls),
     'today', td,
     'anthologies', (select coalesce(jsonb_agg(jsonb_build_object('id','a'||a.id,'cls',a.cls,'title',a.title,'month',a.month,'date',a.d,'posts',a.posts) order by a.id), '[]'::jsonb) from rws.anthologies a where a.cls = s.cls),
-    'bookList', (select books from rws.book_lists where cls = s.cls));
+    'bookList', (select books from rws.book_lists where cls = s.cls),
+    'schoolBooks', (select coalesce(jsonb_object_agg(substr(cls,3), books), '{}'::jsonb) from rws.book_lists where cls like 'g:%'),
+    'notice', (select v from rws.settings where k = 'notice'));
 end $$;
 
 -- ---------- 학생 ----------
@@ -542,6 +557,193 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------- 학교 관리자 ----------
+-- 진급(학번 바꾸기) 때 기록이 따라가도록 연결을 '바뀌면 같이 바뀜'으로 맞춰요
+alter table rws.posts      drop constraint if exists posts_sid_fkey,      add constraint posts_sid_fkey      foreign key (sid)    references rws.students(sid) on delete cascade on update cascade;
+alter table rws.reviews    drop constraint if exists reviews_sid_fkey,    add constraint reviews_sid_fkey    foreign key (sid)    references rws.students(sid) on delete cascade on update cascade;
+alter table rws.stamp_reqs drop constraint if exists stamp_reqs_sid_fkey, add constraint stamp_reqs_sid_fkey foreign key (sid)    references rws.students(sid) on delete cascade on update cascade;
+alter table rws.highfives  drop constraint if exists highfives_fr_fkey,   add constraint highfives_fr_fkey   foreign key (fr)     references rws.students(sid) on delete cascade on update cascade;
+alter table rws.highfives  drop constraint if exists highfives_to_sid_fkey, add constraint highfives_to_sid_fkey foreign key (to_sid) references rws.students(sid) on delete cascade on update cascade;
+
+-- 관리자 비밀번호 정하기 (SQL Editor에서만 실행할 수 있어요)
+create or replace function rws.set_admin_password(p_pw text) returns text language plpgsql as $$
+begin
+  if length(coalesce(p_pw,'')) < 8 then raise exception '관리자 비밀번호는 8자 이상으로 정해 주세요'; end if;
+  insert into rws.settings(k, v) values ('admin', extensions.crypt(p_pw, extensions.gen_salt('bf')))
+  on conflict (k) do update set v = excluded.v;
+  delete from rws.sessions where role = 'admin';
+  return '학교 관리자 비밀번호를 저장했어요';
+end $$;
+
+create or replace function rws.admin(p_token text) returns rws.sessions
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions;
+begin
+  s := rws.sess(p_token);
+  if s.role <> 'admin' then raise exception 'ROLE'; end if;
+  return s;
+end $$;
+
+create or replace function rws.admin_overview() returns jsonb language sql stable security definer set search_path = rws, extensions, public as $$
+  with mk as (select to_char(rws.today(),'YYYY-MM') m, date_trunc('month', rws.today())::date d0),
+  cl as (select cls from rws.students union select cls from rws.teachers),
+  stu as (select cls, count(*) n,
+            count(*) filter (where updated_at > now() - interval '7 days') active,
+            coalesce(sum(case when m_key = (select m from mk) then m_w + m_r + m_wr else 0 end),0) pts
+          from rws.students group by cls),
+  pend as (select cls, count(*) n from rws.stamp_reqs where status = 'pending' group by cls),
+  ph as (select cls, count(*) n from rws.posts where coalesce(data->>'photoOk','true') = 'false' group by cls),
+  po as (select cls, count(*) n from rws.posts where d >= (select d0 from mk) group by cls)
+  select jsonb_build_object(
+    'classes', coalesce((select jsonb_agg(jsonb_build_object(
+        'cls', cl.cls, 'teacher', exists(select 1 from rws.teachers t where t.cls = cl.cls),
+        'n', coalesce(stu.n,0), 'active', coalesce(stu.active,0), 'pts', coalesce(stu.pts,0),
+        'pending', coalesce(pend.n,0), 'photos', coalesce(ph.n,0), 'posts', coalesce(po.n,0))
+        order by split_part(cl.cls,'-',1)::int, split_part(cl.cls,'-',2)::int)
+      from cl left join stu on stu.cls = cl.cls left join pend on pend.cls = cl.cls left join ph on ph.cls = cl.cls left join po on po.cls = cl.cls), '[]'::jsonb),
+    'joinSet', exists(select 1 from rws.settings where k = 'join'),
+    'photoCount', (select count(*) from rws.stamp_reqs where img is not null) + (select count(*) from rws.posts where coalesce(jsonb_typeof(data->'img'),'null') <> 'null'),
+    'photoBytes', (select coalesce(sum(length(img)),0) from rws.stamp_reqs where img is not null) + (select coalesce(sum(length(data->>'img')),0) from rws.posts where coalesce(jsonb_typeof(data->'img'),'null') <> 'null'),
+    'oldStampPhotos', (select count(*) from rws.stamp_reqs where img is not null and status <> 'pending'))
+$$;
+
+create or replace function public.rws_a_find(p_token text, p_q text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token); q text := regexp_replace(coalesce(p_q,''), '\s', '', 'g');
+begin
+  if length(q) < 1 then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('sid', sid, 'name', name, 'cls', cls, 'last', updated_at::date, 'joined', created_at::date) order by sid)
+    from (select * from rws.students where sid like q || '%' or name like '%' || q || '%' order by sid limit 100) x), '[]'::jsonb);
+end $$;
+
+create or replace function public.rws_a_reset_pin(p_token text, p_sid text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  update rws.students set pin_hash = extensions.crypt('0000', extensions.gen_salt('bf')) where sid = p_sid;
+  if not found then return jsonb_build_object('error','NOTFOUND'); end if;
+  delete from rws.fails where k in ('student:' || p_sid, 'parent:' || p_sid);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_delete_student(p_token text, p_sid text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  delete from rws.sessions where sid = p_sid;
+  delete from rws.students where sid = p_sid;
+  if not found then return jsonb_build_object('error','NOTFOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_teacher_reset(p_token text, p_cls text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  delete from rws.teachers where cls = p_cls;
+  if not found then return jsonb_build_object('error','NOTFOUND'); end if;
+  delete from rws.sessions where role = 'teacher' and cls = p_cls;
+  delete from rws.fails where k in ('teacher:' || p_cls, 'join:' || p_cls);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_join_code(p_token text, p_code text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  if length(coalesce(p_code,'')) < 6 then return jsonb_build_object('error','CODE6'); end if;
+  perform rws.set_join_code(p_code);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_notice(p_token text, p_text text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  if btrim(coalesce(p_text,'')) = '' then delete from rws.settings where k = 'notice';
+  else
+    if length(p_text) > 120 then return jsonb_build_object('error','LONG'); end if;
+    insert into rws.settings(k, v) values ('notice', btrim(p_text)) on conflict (k) do update set v = excluded.v;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_school_books(p_token text, p_g text, p_books jsonb) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token);
+begin
+  if p_g not in ('1-2','3-4','5-6') then return jsonb_build_object('error','GRADE'); end if;
+  if p_books is null or jsonb_typeof(p_books) <> 'array' then delete from rws.book_lists where cls = 'g:' || p_g;
+  else
+    if jsonb_array_length(p_books) > 40 then return jsonb_build_object('error','BOOKS40'); end if;
+    insert into rws.book_lists(cls, books) values ('g:' || p_g, p_books) on conflict (cls) do update set books = excluded.books;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.rws_a_cleanup(p_token text, p_days int) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token); n int;
+begin
+  if p_days is null or p_days < 7 then return jsonb_build_object('error','DAYS'); end if;
+  update rws.stamp_reqs set img = null where img is not null and status <> 'pending' and d < rws.today() - p_days;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'count', n);
+end $$;
+
+create or replace function public.rws_a_export(p_token text) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token); mk text := to_char(rws.today(),'YYYY-MM');
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'sid', st.sid, 'name', st.name, 'cls', st.cls, 'joined', st.created_at::date, 'last', st.updated_at::date,
+      'steps', (select coalesce(sum(value::int),0) from jsonb_each_text(coalesce(st.data->'steps','{}'::jsonb))),
+      'books', jsonb_array_length(coalesce(st.data->'reading','[]'::jsonb)),
+      'pages', (select coalesce(sum((e->>'p')::int),0) from jsonb_array_elements(coalesce(st.data->'reading','[]'::jsonb)) e),
+      'stamps', (select count(*) from jsonb_object_keys(coalesce(st.data->'stamps','{}'::jsonb))),
+      'posts', (select count(*) from rws.posts p where p.sid = st.sid),
+      'mw', case when st.m_key = mk then st.m_w else 0 end, 'mr', case when st.m_key = mk then st.m_r else 0 end,
+      'mwr', case when st.m_key = mk then st.m_wr else 0 end) order by st.sid) from rws.students st), '[]'::jsonb);
+end $$;
+
+-- 진급: [[옛 학번, 새 학번], ...]  p_dry = true 면 미리 보기만 해요
+create or replace function public.rws_a_promote(p_token text, p_pairs jsonb, p_dry boolean) returns jsonb
+language plpgsql security definer set search_path = rws, extensions, public as $$
+declare s rws.sessions := rws.admin(p_token); rws_rows jsonb := '[]'::jsonb; bad int := 0; r record; st_ text;
+begin
+  if jsonb_typeof(p_pairs) <> 'array' or jsonb_array_length(p_pairs) = 0 then return jsonb_build_object('error','EMPTY'); end if;
+  if jsonb_array_length(p_pairs) > 3000 then return jsonb_build_object('error','TOOMANY'); end if;
+  create temp table if not exists _rws_map(old text, new text) on commit drop;
+  delete from _rws_map;
+  insert into _rws_map select btrim(e->>0), btrim(e->>1) from jsonb_array_elements(p_pairs) e;
+  for r in select m.old, m.new, x.name,
+                  (select count(*) from _rws_map m2 where m2.new = m.new) dupn,
+                  (select count(*) from _rws_map m3 where m3.old = m.old) dupo
+           from _rws_map m left join rws.students x on x.sid = m.old order by m.old loop
+    st_ := case when r.name is null then 'NOOLD'
+                when coalesce(r.new,'') !~ '^[1-6](0[1-9]|1[0-5])([0-3][0-9]|40)$' then 'BADNEW'
+                when r.dupn > 1 or r.dupo > 1 then 'DUP'
+                when exists(select 1 from rws.students y where y.sid = r.new and y.sid not in (select old from _rws_map)) then 'TAKEN'
+                else 'ok' end;
+    if st_ <> 'ok' then bad := bad + 1; end if;
+    rws_rows := rws_rows || jsonb_build_object('old', r.old, 'new', r.new, 'name', r.name, 'status', st_);
+  end loop;
+  if p_dry or bad > 0 then return jsonb_build_object('ok', bad = 0, 'applied', false, 'bad', bad, 'rows', rws_rows); end if;
+  update rws.students x set sid = 'tmp_' || x.sid from _rws_map m where x.sid = m.old;
+  update rws.students x set sid = m.new, cls = rws.cls_of(m.new), updated_at = now() from _rws_map m where x.sid = 'tmp_' || m.old;
+  update rws.posts set cls = rws.cls_of(sid) where sid in (select new from _rws_map);
+  update rws.reviews set cls = rws.cls_of(sid) where sid in (select new from _rws_map);
+  update rws.stamp_reqs set cls = rws.cls_of(sid) where sid in (select new from _rws_map);
+  update rws.reviews rv set data = jsonb_set(rv.data, '{likes}', (select coalesce(jsonb_agg(coalesce(m.new, e.v)), '[]'::jsonb)
+         from jsonb_array_elements_text(coalesce(rv.data->'likes','[]'::jsonb)) e(v) left join _rws_map m on m.old = e.v))
+   where jsonb_typeof(rv.data->'likes') = 'array' and jsonb_array_length(rv.data->'likes') > 0;
+  update rws.posts p set data = jsonb_set(p.data, '{stk}', (select coalesce(jsonb_object_agg(t.k, (select coalesce(jsonb_agg(coalesce(m.new, e.v)), '[]'::jsonb)
+         from jsonb_array_elements_text(t.arr) e(v) left join _rws_map m on m.old = e.v)), '{}'::jsonb) from jsonb_each(coalesce(p.data->'stk','{}'::jsonb)) t(k, arr)))
+   where jsonb_typeof(p.data->'stk') = 'object' and p.data->'stk' <> '{}'::jsonb;
+  delete from rws.sessions where sid in (select old from _rws_map) or sid in (select new from _rws_map);
+  return jsonb_build_object('ok', true, 'applied', true, 'count', jsonb_array_length(rws_rows), 'rows', rws_rows);
+end $$;
+
 -- ---------- 웹에서 부를 수 있는 기능만 열어 주기 ----------
 do $$
 declare f record;
@@ -560,3 +762,4 @@ end $$;
 -- 설치 끝! 이어서 아래 한 줄의 '여기에-비밀-가입코드'를 선생님들만 아는 코드로 바꿔서 따로 실행하세요.
 -- (이 줄은 깃허브에 올리지 마세요)
 -- select rws.set_join_code('여기에-비밀-가입코드');
+-- select rws.set_admin_password('여기에-관리자-비밀번호');   -- 학교 관리자 비밀번호 (8자 이상)

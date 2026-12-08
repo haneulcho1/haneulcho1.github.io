@@ -346,6 +346,14 @@ details summary{cursor:pointer;color:var(--sky-d);font-size:14px;margin-top:12px
 #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-family:'Jua';opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.notice{display:flex;gap:8px;align-items:flex-start;background:#FFF4DC;border:2px solid #FFE1A1;border-radius:18px;padding:12px 14px;margin:0 0 14px;font-size:15.5px;line-height:1.5}
+.notice.warn{background:#FFEDE8;border-color:#FFC9BC}
+.linkbtn{background:none;border:0;padding:2px 4px;color:var(--ink-2);text-decoration:underline;font:inherit;cursor:pointer}
+.brand b{white-space:nowrap}
+.adtiles{grid-template-columns:repeat(3,1fr)}
+.bar{height:8px;background:#E9F1F9;border-radius:6px;overflow:hidden;min-width:50px}.bar i{display:block;height:100%;background:#58B4F0;border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:520px){.adtiles{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -367,7 +375,7 @@ const DBKEY='haneul-rws-db-v3', SESKEY='haneul-rws-session';
 /* ===== 서버(Supabase) 연결 · 공개용 키만 넣어요 (secret 키는 절대 넣지 마세요) ===== */
 const SB_URL='https://vplnzqgfpyvnksyzhxks.supabase.co';
 const SB_KEY='sb_publishable_3bdnuqT6grvVVfi4JCqy2A_1UMXSebD';
-const ERR={LOCKED:'비밀번호를 여러 번 틀려서 10분 동안 잠겼어요. 잠시 뒤에 다시 해 보세요.',WRONG:'학번, 이름, 비밀번호를 다시 확인해 주세요.<br><small>비밀번호를 잊었다면 담임 선생님께 말씀드려요.</small>',NOACCOUNT:'아직 가입하지 않은 학번이에요. 자녀가 먼저 학생으로 가입해야 해요.',ID:'학번 5자리를 확인해 주세요.',NAME:'이름은 한글이나 영어 2~10자로 적어 주세요.',PIN:'비밀번호는 숫자 4자리예요.',EXISTS:'이미 가입한 학번이에요. 비밀번호를 잊었다면 담임 선생님께 말씀드려요.',JOIN:'선생님 가입 코드가 맞지 않아요.',NOJOIN:'아직 선생님 가입 코드가 정해지지 않았어요. 정보부에 문의해 주세요.',PW6:'비밀번호는 6자 이상으로 정해 주세요.',TEXISTS:'이미 이 반 선생님 계정이 있어요.',CLS:'학년과 반을 확인해 주세요.',STEPS_DONE:'오늘 걸음은 이미 기록했어요.',MIN:'걸은 시간은 1~180분이에요.',STEPS:'걸음 수를 확인해 주세요.',TITLE:'책 제목을 바르게 적어 주세요.',PAGES:'쪽수는 1~300 사이예요.',PAGES_DAY:'하루에 기록할 수 있는 쪽수는 600쪽까지예요.',KIND:'글 종류를 골라 주세요.',SHORT:'글자 수가 부족해요.',LONG:'글이 너무 길어요 (1500자까지).',POST_DAY:'글은 하루 5편까지 올릴 수 있어요.',DUP:'똑같은 글을 이미 올렸어요.',IMG:'사진을 올릴 수 없어요. 다른 사진을 골라 주세요.',REVIEW:'한 줄 평은 10~40자로 써 주세요.',REVIEW_DAY:'한 줄 평은 하루 5개까지예요.',NOTFOUND:'찾을 수 없어요. 새로고침해 주세요.',EMO:'스티커를 다시 골라 주세요.',HF_DONE:'오늘은 이미 하이파이브했어요.',BOSS_ALIVE:'아직 구름 괴물이 살아 있어요!',CLAIMED:'이미 보상을 받았어요.',SPOT:'장소를 다시 골라 주세요.',PENDING:'이미 보낸 사진을 선생님이 확인하고 있어요.',STAMP_DAY:'스탬프 인증은 하루 5번까지예요.',TEXT:'댓글을 낱말로 적어 주세요.',ROLE:'이 기능은 쓸 수 없어요.',EMPTY:'문집에 실을 글을 골라 주세요.',BOOKS40:'추천 도서는 40권까지예요.'};
+const ERR={LOCKED:'비밀번호를 여러 번 틀려서 10분 동안 잠겼어요. 잠시 뒤에 다시 해 보세요.',WRONG:'학번, 이름, 비밀번호를 다시 확인해 주세요.<br><small>비밀번호를 잊었다면 담임 선생님께 말씀드려요.</small>',NOACCOUNT:'아직 가입하지 않은 학번이에요. 자녀가 먼저 학생으로 가입해야 해요.',ID:'학번 5자리를 확인해 주세요.',NAME:'이름은 한글이나 영어 2~10자로 적어 주세요.',PIN:'비밀번호는 숫자 4자리예요.',EXISTS:'이미 가입한 학번이에요. 비밀번호를 잊었다면 담임 선생님께 말씀드려요.',JOIN:'선생님 가입 코드가 맞지 않아요.',NOJOIN:'아직 선생님 가입 코드가 정해지지 않았어요. 정보부에 문의해 주세요.',PW6:'비밀번호는 6자 이상으로 정해 주세요.',TEXISTS:'이미 이 반 선생님 계정이 있어요.',CLS:'학년과 반을 확인해 주세요.',STEPS_DONE:'오늘 걸음은 이미 기록했어요.',MIN:'걸은 시간은 1~180분이에요.',STEPS:'걸음 수를 확인해 주세요.',TITLE:'책 제목을 바르게 적어 주세요.',PAGES:'쪽수는 1~300 사이예요.',PAGES_DAY:'하루에 기록할 수 있는 쪽수는 600쪽까지예요.',KIND:'글 종류를 골라 주세요.',SHORT:'글자 수가 부족해요.',LONG:'글이 너무 길어요 (1500자까지).',POST_DAY:'글은 하루 5편까지 올릴 수 있어요.',DUP:'똑같은 글을 이미 올렸어요.',IMG:'사진을 올릴 수 없어요. 다른 사진을 골라 주세요.',REVIEW:'한 줄 평은 10~40자로 써 주세요.',REVIEW_DAY:'한 줄 평은 하루 5개까지예요.',NOTFOUND:'찾을 수 없어요. 새로고침해 주세요.',EMO:'스티커를 다시 골라 주세요.',HF_DONE:'오늘은 이미 하이파이브했어요.',BOSS_ALIVE:'아직 구름 괴물이 살아 있어요!',CLAIMED:'이미 보상을 받았어요.',SPOT:'장소를 다시 골라 주세요.',PENDING:'이미 보낸 사진을 선생님이 확인하고 있어요.',STAMP_DAY:'스탬프 인증은 하루 5번까지예요.',TEXT:'댓글을 낱말로 적어 주세요.',ROLE:'이 기능은 쓸 수 없어요.',EMPTY:'문집에 실을 글을 골라 주세요.',BOOKS40:'추천 도서는 40권까지예요.',NOADMIN:'학교 관리자 비밀번호가 아직 정해지지 않았어요. Supabase SQL Editor에서 먼저 정해 주세요.',AWRONG:'관리자 비밀번호가 맞지 않아요.',CODE6:'가입 코드는 6자 이상으로 정해 주세요.',GRADE:'학년 묶음을 다시 골라 주세요.',DAYS:'7일 이상으로 적어 주세요.',TOOMANY:'한 번에 너무 많아요. 나눠서 해 주세요.'};
 let TOKEN=null;
 function getToken(){try{return sessionStorage.getItem('rws-token')}catch(e){return TOKEN}}
 function setToken(t){TOKEN=t;try{t?sessionStorage.setItem('rws-token',t):sessionStorage.removeItem('rws-token')}catch(e){}}
@@ -383,8 +391,8 @@ function applyBundle(b){
   const studs={};for(const [k,v] of Object.entries(b.students||{}))studs[k]={steps:{},stamps:{},missions:{},reading:[],walkMin:{},inv:[],eq:{},spent:0,bonus:0,bossClaim:{},...v};
   DB={...emptyDB(),students:studs,posts:(b.posts||[]).map(p=>({cm:[],stk:{},...p})),reviews:(b.reviews||[]).map(r=>({likes:[],...r})),
       stampReqs:b.stampReqs||[],highfives:b.highfives||[],anthologies:b.anthologies||[],board:b.board||[],
-      bookLists:b.bookList?{[b.me.cls]:b.bookList}:{}};
-  ME=b.me.role==='teacher'?{role:'teacher',cls:b.me.cls}:{role:b.me.role,sid:b.me.sid};
+      bookLists:b.bookList?{[b.me.cls]:b.bookList}:{},notice:b.notice||'',schoolBooks:b.schoolBooks||{},admin:b.admin||null};
+  ME=b.me.role==='admin'?{role:'admin'}:b.me.role==='teacher'?{role:'teacher',cls:b.me.cls}:{role:b.me.role,sid:b.me.sid};
 }
 function netErr(e){
   if(String(e&&e.message).includes('SESSION')){setToken(null);ME=null;DB=emptyDB();LG.err='로그인 시간이 지났어요. 다시 로그인해 주세요.';render();return}
@@ -454,7 +462,7 @@ const BOOKS=[
 ];
 const gradeKey=g=>g<=2?'1-2':g<=4?'3-4':'5-6';
 /* 반별 추천 도서: 담임이 편집한 목록이 있으면 그것을, 없으면 학년 기본 목록을 보여 줘요 */
-function bookListOf(c){const L=DB.bookLists&&DB.bookLists[c];return L?L:BOOKS.filter(b=>b.g===gradeKey(+c.split('-')[0])).map(({t,a,emo,bg})=>({t,a,emo,bg,note:''}))}
+function bookListOf(c){const L=(DB.bookLists&&DB.bookLists[c])||(DB.schoolBooks&&DB.schoolBooks[gradeKey(+c.split('-')[0])]);return L?L:BOOKS.filter(b=>b.g===gradeKey(+c.split('-')[0])).map(({t,a,emo,bg})=>({t,a,emo,bg,note:''}))}
 const BOOK_EMO=['📘','📗','📕','📙','🌼','☁️','🌊','✈️','🐋','🐦','🌳','🌙','⭐','🍡','🦊','🐱','🏰','🚀'];
 const BOOK_BG=['#E3F2FF','#DDF7F3','#FFF1C9','#FFE3EC','#EDE7FF','#FFE8D6','#E2F7E1','#DCE4F5'];
 const BADGES=[{km:100,n:'이륙',e:'🛫'},{km:450,n:'제주 상공',e:'🍊'},{km:1160,n:'도쿄',e:'🗼'},{km:3000,n:'구름 위',e:'☁️'},{km:5000,n:'대륙 횡단',e:'🌏'},{km:9000,n:'파리',e:'🥐'}];
@@ -758,6 +766,8 @@ function vLogin(){
       ${LG.tsetup?`<div class="info">처음 오신 선생님이에요! 정보부에서 받은 <b>선생님 가입 코드</b>와 앞으로 쓸 비밀번호를 정해 주세요.</div>
         ${f('lg-code','선생님 가입 코드','type="password" autocomplete="off"','')}${f('lg-np','새 비밀번호 (6자 이상)','type="password" autocomplete="new-password"','')}${f('lg-np2','새 비밀번호 한 번 더','type="password" autocomplete="new-password"','')}`
         :f('lg-tpw','선생님 비밀번호','type="password" autocomplete="current-password"',LG.tpw)}`;
+  }else if(r==='admin'){
+    body=`<div class="info">🏫 학교 전체를 관리하는 계정이에요. 정보부(관리 담당) 선생님만 써요.</div>`+f('lg-apw','학교 관리자 비밀번호','type="password" autocomplete="current-password"','');
   }else{
     const p=r==='parent'?'자녀 ':'';
     body=f('lg-sid',p+'학번 (5자리)','inputmode="numeric" maxlength="5" placeholder="예: 30415 → 3학년 4반 15번" autocomplete="off"',LG.sid)
@@ -776,6 +786,7 @@ function vLogin(){
       ${body}
       <button class="btn wide" type="button" data-act="login">${(LG.isNew&&r==='student')||(LG.tsetup&&r==='teacher')?'가입하고 시작하기':'들어가기'}</button>
     </form>
+    ${r==='admin'?`<p class="demo"><button type="button" class="linkbtn" data-act="lgRole" data-r="student">← 학생·학부모·선생님 로그인으로</button></p>`:`<p class="demo"><button type="button" class="linkbtn" data-act="lgRole" data-r="admin">🏫 학교 관리자 로그인</button></p>`}
     <p class="demo">처음이면 학번·이름·비밀번호(숫자 4자리)를 정해서 가입해요.<br>기록은 학교 서버에 저장돼서 어느 기기에서든 이어져요.</p>
   </div>`;
 }
@@ -785,6 +796,12 @@ async function startSession(res,hash){setToken(res.token);location.hash=hash;awa
 async function doLogin2(){
   const r=LG.role;LG.err='';
   try{
+    if(r==='admin'){
+      const pw=$('#lg-apw').value;if(!pw){LG.err='비밀번호를 적어 주세요.';return render()}
+      const res=await rpc('rws_login',{p_role:'admin',p_id:'admin',p_name:null,p_pin:pw});
+      if(res.error){LG.err=ERR[res.error==='WRONG'?'AWRONG':res.error]||res.error;return render()}
+      return startSession(res,'adash');
+    }
     if(r==='teacher'){
       LG.g=$('#lg-g').value;LG.c=$('#lg-c').value;const cls=LG.g+'-'+LG.c;
       if(LG.tsetup){const code=$('#lg-code').value.trim(),p1=$('#lg-np').value,p2=$('#lg-np2').value;
@@ -1268,26 +1285,116 @@ function vBooks(){
   ${custom?`<div class="card mt"><h2>↺ 기본 목록으로 되돌리기</h2><p class="sub">선생님이 고친 목록을 지우고 학년 기본 추천 도서로 되돌려요.</p><button class="btn ghost mt" data-act="bkReset">기본 목록으로 되돌리기</button></div>`:''}`;
 }
 
+
+/* =================== 학교 관리자 =================== */
+let AD={q:'',found:null,promo:'',preview:null,bg:'3-4',bookTxt:null,days:30};
+const ADST={ok:'✅ 바뀌어요',DUP:'⚠️ 같은 학번이 두 번 나와요',NOOLD:'⚠️ 없는 학번이에요',BADNEW:'⚠️ 새 학번 형식이 틀려요',TAKEN:'⚠️ 새 학번을 다른 학생이 쓰고 있어요'};
+const adCls=c=>{const [g,n]=c.split('-');return `${g}학년 ${n}반`};
+function vADash(){
+  const A=DB.admin||{classes:[]},C=A.classes,sum=k=>C.reduce((a,c)=>a+c[k],0),tch=C.filter(c=>c.teacher).length;
+  const grades=[1,2,3,4,5,6].map(g=>[g,C.filter(c=>+c.cls.split('-')[0]===g)]).filter(([,l])=>l.length);
+  return `${A.joinSet?'':`<div class="notice warn">⚠️ 선생님 가입 코드가 아직 없어요. <a href="#aacc">계정</a> 탭에서 정해 주세요.</div>`}
+  <div class="sec-t" style="margin-top:4px">📊 학교 전체 현황 <small>${new Date().getMonth()+1}월 기준</small></div>
+  <div class="tiles adtiles">
+    <div class="tile" style="background:#E3F2FF"><span class="e">🧒</span><b>${fmt(sum('n'))}</b><small>가입 학생</small></div>
+    <div class="tile" style="background:#E6F7EC"><span class="e">🔥</span><b>${fmt(sum('active'))}</b><small>최근 7일 참여</small></div>
+    <div class="tile" style="background:#FFF4DC"><span class="e">🧑‍🏫</span><b>${tch}<small style="font-size:15px"> / ${C.length}반</small></b><small>담임 계정</small></div>
+    <div class="tile" style="background:#F3EBFF"><span class="e">⭐</span><b>${fmt(sum('pts'))}</b><small>이달 활동 점수</small></div>
+    <div class="tile" style="background:#FFEDE8"><span class="e">✏️</span><b>${fmt(sum('posts'))}</b><small>이달 올라온 글</small></div>
+    <div class="tile" style="background:#EEF2F6"><span class="e">⏳</span><b>${fmt(sum('pending')+sum('photos'))}</b><small>선생님 확인 대기</small></div>
+  </div>
+  ${C.length?grades.map(([g,l])=>`<div class="card mt"><h2>${g}학년 <small>${l.length}개 반 · ${fmt(l.reduce((a,c)=>a+c.n,0))}명</small></h2>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>반</th><th>담임 계정</th><th>학생</th><th>7일 참여</th><th>참여율</th><th>이달 점수</th><th>이달 글</th><th>확인 대기</th></tr></thead><tbody>
+    ${l.map(c=>{const r=c.n?Math.round(c.active/c.n*100):0;return `<tr><td style="text-align:center">${c.cls.split('-')[1]}반</td><td>${c.teacher?'✅':'<span style="color:#C2402F">없음</span>'}</td><td>${c.n}</td><td>${c.active}</td>
+      <td><div class="bar"><i style="width:${r}%"></i></div><small>${r}%</small></td><td>${fmt(c.pts)}</td><td>${c.posts}</td><td>${c.pending+c.photos?`<b style="color:#C2402F">${c.pending+c.photos}</b>`:'0'}</td></tr>`}).join('')}
+    </tbody></table></div></div>`).join(''):'<div class="card empty mt">아직 가입한 학생이나 선생님이 없어요</div>'}
+  <p class="sub" style="text-align:center;margin-top:12px">확인 대기 = 스탬프 인증 사진 + 친구에게 아직 공개되지 않은 글 사진. 담임 선생님이 확인해요.</p>`;
+}
+function vAAcc(){
+  const C=(DB.admin?.classes||[]).filter(c=>c.teacher),F=AD.found;
+  return `<div class="card"><h2>🔑 선생님 가입 코드</h2><p class="sub">새 담임 선생님이 처음 가입할 때 쓰는 코드예요. 바꿔도 이미 가입한 선생님은 그대로 쓸 수 있어요.</p>
+    <div class="row mt"><input class="inp" id="a-join" type="password" autocomplete="off" maxlength="40" placeholder="새 가입 코드 (6자 이상)" style="flex:1"><button class="btn" data-act="aJoin">바꾸기</button></div>
+    <p class="sub" style="margin-top:8px">${DB.admin?.joinSet?'✅ 지금 가입 코드가 정해져 있어요.':'⚠️ 아직 가입 코드가 없어서 선생님이 가입할 수 없어요.'} 코드는 단체 대화방에 올리지 말고 선생님께 직접 알려 주세요.</p></div>
+  <div class="card mt"><h2>🧑‍🏫 담임 선생님 계정 <small>${C.length}개</small></h2><p class="sub">비밀번호를 잊은 선생님은 계정을 초기화하면, 가입 코드로 새 비밀번호를 다시 정할 수 있어요. 학생 기록은 지워지지 않아요.</p>
+    ${C.length?`<div class="chips mt">${C.map(c=>`<span class="pill">${adCls(c.cls)} <button class="linkbtn" data-act="aTReset" data-c="${c.cls}" style="color:#C2402F">초기화</button></span>`).join('')}</div>`:'<div class="empty">아직 가입한 선생님이 없어요</div>'}</div>
+  <div class="card mt"><h2>🔎 학생 찾기</h2><p class="sub">학번 앞자리(예: 304) 또는 이름으로 찾아요. 담임 선생님이 안 계실 때 비밀번호를 0000으로 바꿔 줄 수 있어요.</p>
+    <div class="row mt"><input class="inp" id="a-q" maxlength="10" value="${esc(AD.q)}" placeholder="예: 304 또는 김하늘" style="flex:1"><button class="btn" data-act="aFind">찾기</button></div>
+    ${F?F.length?`<div class="tblwrap mt"><table class="tbl"><thead><tr><th>학번</th><th>이름</th><th>가입</th><th>최근 기록</th><th></th></tr></thead><tbody>
+      ${F.map(x=>`<tr><td>${x.sid}</td><td style="text-align:center">${esc(x.name)}</td><td>${short(x.joined)}</td><td>${short(x.last)}</td>
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-act="aPin" data-id="${x.sid}">비번 0000</button> <button class="btn sm ghost" data-act="aDel" data-id="${x.sid}" style="color:#C2402F">삭제</button></td></tr>`).join('')}
+      </tbody></table></div>${F.length>=100?'<p class="sub">100명까지만 보여요. 더 자세히 찾아 주세요.</p>':''}`:'<div class="empty mt">찾는 학생이 없어요</div>':''}</div>`;
+}
+function vAPromo(){
+  const P=AD.preview,okN=P?P.rows.filter(r=>r.status==='ok').length:0;
+  return `<div class="card"><h2>🎓 새 학년 학번 바꾸기</h2>
+    <p class="sub">새 학년이 되면 학생의 학번을 한꺼번에 바꿔요. 하늘이, 아이템, 걸음, 읽은 책, 글이 모두 새 학번으로 따라가요. 이름과 비밀번호는 그대로예요.</p>
+    <ol class="sub" style="margin:8px 0 0 18px;padding:0;line-height:1.7">
+      <li>한 줄에 <b>옛 학번, 새 학번</b>을 적어요. 엑셀에서 두 칸을 복사해 붙여 넣어도 돼요.</li>
+      <li><b>미리 보기</b>로 문제가 없는지 확인해요.</li>
+      <li><b>학번 바꾸기</b>를 눌러요. 바뀐 학생은 새 학번으로 다시 로그인해요.</li></ol>
+    <textarea class="inp mt" id="a-promo" rows="8" placeholder="30415, 40402&#10;30416, 40415" style="font-family:monospace">${esc(AD.promo)}</textarea>
+    <div class="row mt"><button class="btn ghost" data-act="aFill">지금 학번 모두 불러오기</button><button class="btn" data-act="aPrev">미리 보기</button></div>
+    <p class="sub" style="margin-top:8px">졸업하는 6학년은 여기 넣지 말고, 기록을 CSV로 받아 둔 뒤 <a href="#aacc">계정</a> 탭에서 지워요. 학번을 서로 맞바꾸는 것도 한 번에 돼요.</p></div>
+  ${P?`<div class="card mt"><h2>미리 보기 <small>${P.rows.length}줄 · 바뀜 ${okN} · 문제 ${P.bad}</small></h2>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>옛 학번</th><th>이름</th><th>새 학번</th><th>상태</th></tr></thead><tbody>
+    ${P.rows.map(r=>`<tr><td>${esc(r.old)}</td><td style="text-align:center">${esc(r.name||'-')}</td><td>${esc(r.new)}</td><td style="text-align:left">${ADST[r.status]||r.status}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${P.bad?'<p class="sub mt" style="color:#C2402F">⚠️ 문제가 있는 줄을 고친 뒤 다시 미리 보기를 눌러 주세요. 문제가 하나라도 있으면 바꾸지 않아요.</p>':okN?`<button class="btn wide mt" data-act="aPromo">학번 ${okN}개 바꾸기</button>`:''}</div>`:''}`;
+}
+function vABooks(){
+  const g=AD.bg,L=DB.schoolBooks[g],base=L||BOOKS.filter(b=>b.g===g);
+  if(AD.bookTxt===null)AD.bookTxt=base.map(b=>b.a?`${b.t} / ${b.a}`:b.t).join('\n');
+  return `<div class="card"><h2>📢 학교 공지</h2><p class="sub">학생·학부모·선생님 첫 화면 맨 위에 보여요. 120자까지.</p>
+    <textarea class="inp mt" id="a-notice" rows="2" maxlength="120" placeholder="예: 11월은 가족과 함께 걷는 달! 주말 산책 미션에 도전해요">${esc(DB.notice||'')}</textarea>
+    <div class="row mt"><button class="btn" data-act="aNotice">공지 올리기</button>${DB.notice?'<button class="btn ghost" data-act="aNoticeDel">공지 내리기</button>':''}</div></div>
+  <div class="card mt"><h2>📚 학년별 기본 추천 도서</h2><p class="sub">담임 선생님이 따로 목록을 만들지 않은 반에 보여요. 선생님이 고친 반은 그 반 목록이 먼저예요.</p>
+    <div class="seg mt">${['1-2','3-4','5-6'].map(k=>`<button type="button" class="${g===k?'on':''}" data-act="aBg" data-g="${k}">${k.replace('-','·')}학년</button>`).join('')}</div>
+    <p class="sub">${L?'✏️ 학교에서 정한 목록이에요.':'앱에 들어 있는 기본 목록이에요.'} 한 줄에 한 권, <b>제목 / 지은이</b>로 적어요. (40권까지)</p>
+    <textarea class="inp mt" id="a-books" rows="10">${esc(AD.bookTxt)}</textarea>
+    <div class="row mt"><button class="btn" data-act="aBooks">${g.replace('-','·')}학년 목록 저장</button>${L?'<button class="btn ghost" data-act="aBooksReset">앱 기본 목록으로</button>':''}</div></div>`;
+}
+function vAClean(){
+  const A=DB.admin||{},mb=((A.photoBytes||0)*0.75/1048576).toFixed(1);
+  return `<div class="card"><h2>📥 학생 기록 내려받기 (CSV)</h2><p class="sub">학번, 이름, 걸음, 읽은 책, 스탬프, 글 수를 엑셀에서 열 수 있는 파일로 받아요. 학년 말 기록 보관이나 진급 전 백업에 써요.</p>
+    <button class="btn mt" data-act="aCsv">CSV 파일 받기</button>
+    <p class="sub" style="margin-top:8px">🔒 학생 개인정보가 들어 있어요. 학교 업무용 PC에만 보관하고, 메신저·메일로 보내지 마세요.</p></div>
+  <div class="card mt"><h2>🧹 오래된 인증 사진 정리</h2>
+    <p style="margin:6px 0">저장된 사진 <b>${fmt(A.photoCount||0)}장</b> · 약 <b>${mb}MB</b> <small class="sub">(무료 저장 공간 500MB)</small></p>
+    <p class="sub">선생님이 이미 확인한 스탬프 인증 사진은 스탬프 기록만 남기고 사진을 지워도 돼요. 확인 대기 중인 사진과 글 사진은 지우지 않아요. (지금 지울 수 있는 사진: ${fmt(A.oldStampPhotos||0)}장)</p>
+    <div class="row mt"><input class="inp" id="a-days" type="number" inputmode="numeric" min="7" max="365" value="${AD.days}" style="width:90px"><span>일보다 오래된 확인 완료 사진</span><button class="btn ghost" data-act="aClean" style="color:#C2402F">지우기</button></div></div>`;
+}
+function adPairs(txt){return txt.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.split(/[\s,\t;]+/).filter(Boolean).slice(0,2))}
+function adCsv(rows){
+  const H=[['sid','학번'],['name','이름'],['cls','반'],['joined','가입일'],['last','최근 기록'],['steps','누적 걸음'],['books','읽은 책(권)'],['pages','읽은 쪽수'],['stamps','스탬프'],['posts','쓴 글'],['mw','이달 걷기 점수'],['mr','이달 읽기 점수'],['mwr','이달 쓰기 점수']];
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv='﻿'+[H.map(h=>h[1]).join(',')].concat(rows.map(r=>H.map(h=>q(r[h[0]])).join(','))).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download=`하늘초_읽걷쓰_기록_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+
 /* =================== 라우팅 =================== */
 const NAV={
   student:[['home','🏠','홈'],['walk','👟','걷기'],['read','📚','읽기'],['write','✏️','쓰기'],['together','🤝','함께']],
   parent:[['child','📒','아이 기록'],['book','📕','학급 문집']],
+  admin:[['adash','📊','현황'],['aacc','👥','계정'],['apromo','🎓','진급'],['abooks','📢','공지·도서'],['aclean','🧹','정리']],
   teacher:[['posts','✏️','글'],['check','📍','인증'],['books','📚','도서'],['book','📕','문집'],['students','👧','학생'],['rank','🌌','별자리']]
 };
-const VIEWS={home:vHome,walk:vWalk,read:vRead,write:vWrite,book:vBook,child:vChild,posts:vPosts,students:vStudents,rank:vRank,shop:vShop,check:vCheck,together:vTogether,books:vBooks};
-const EXTRA={student:['book','shop','rank'],parent:[],teacher:[]};
+const VIEWS={adash:vADash,aacc:vAAcc,apromo:vAPromo,abooks:vABooks,aclean:vAClean,home:vHome,walk:vWalk,read:vRead,write:vWrite,book:vBook,child:vChild,posts:vPosts,students:vStudents,rank:vRank,shop:vShop,check:vCheck,together:vTogether,books:vBooks};
+const EXTRA={student:['book','shop','rank'],parent:[],teacher:[],admin:[]};
 function cur(){const h=location.hash.slice(1),ok=NAV[ME.role].map(n=>n[0]).concat(EXTRA[ME.role]);return ok.includes(h)?h:ok[0]}
 function render(keep){
   const y=window.scrollY;
-  if(ME&&(ME.role==='teacher'||st(ME.sid))){
+  if(ME&&(ME.role==='teacher'||ME.role==='admin'||st(ME.sid))){
     const v=cur();
     $('#top').classList.remove('hidden');
     $('#tabs').innerHTML=NAV[ME.role].map(([k,e,l])=>`<a href="#${k}" data-k="${k}" class="${k===v||(v==='book'&&k==='write'&&ME.role==='student')||(v==='shop'&&k==='home')||(v==='rank'&&k==='together'&&ME.role==='student')?'on':''}"><i>${e}</i><span>${l}</span></a>`).join('');
     $('#brand').setAttribute('href','#'+NAV[ME.role][0][0]);
     if(ME.role==='teacher'){const n=DB.stampReqs.filter(r=>r.status==='pending'&&clsOf(r.sid)===ME.cls&&st(r.sid)).length;const a=$('#tabs a[data-k=check] span');if(a&&n)a.insertAdjacentHTML('beforeend',`<span class="badge-n">${n}</span>`);const m=DB.posts.filter(p=>p.img&&p.photoOk===false&&clsOf(p.sid)===ME.cls&&st(p.sid)).length;const g=$('#tabs a[data-k=posts] span');if(g&&m)g.insertAdjacentHTML('beforeend',`<span class="badge-n">${m}</span>`)}
-    const nm=ME.role==='teacher'?`${clsName(ME.cls)} 선생님`:ME.role==='parent'?`${st(ME.sid).name} 보호자`:st(ME.sid).name;
+    const nm=ME.role==='admin'?'🏫 학교 관리자':ME.role==='teacher'?`${clsName(ME.cls)} 선생님`:ME.role==='parent'?`${st(ME.sid).name} 보호자`:st(ME.sid).name;
     $('#who').innerHTML=`<span class="nm">${esc(nm)}</span><button data-act="reload" title="새로고침" aria-label="새로고침">↻</button><button data-act="logout">로그아웃</button>`;
     $('#app').innerHTML=VIEWS[v]();
+    if(DB.notice&&ME.role!=='admin'&&NAV[ME.role][0][0]===v)$('#app').insertAdjacentHTML('afterbegin',`<div class="notice">📢 <span>${esc(DB.notice)}</span></div>`);
+    if(ME.role==='admin'){const n=(DB.admin?.classes||[]).reduce((a,c)=>a+c.pending+c.photos,0);const a=$('#tabs a[data-k=adash] span');if(a&&n)a.insertAdjacentHTML('beforeend',`<span class="badge-n">${n}</span>`)}
     if(v==='walk')setTimeout(markSeen,1500);
   }else{
     if(ME)setSession(null);
@@ -1343,7 +1450,7 @@ function todayCount(k){const t=ymd(),me=ME.sid;
   if(k==='pages')return sum(st(me).reading.filter(r=>r.d===t).map(r=>r.p));
   return 0}
 /* 버튼 연타 막기: 같은 버튼은 1.2초 안에 다시 눌리지 않아요 */
-const FREE_ACTS=new Set(['star','hpick','bp','sslot','try','untry','kind','wmode','more','rsn','starter','topic','pickTitle','share','close','lgRole','anth','rgrade','zoom','visit','helper','review','stamp','reject','grade','tag','okConfirm','stepMode','pickMin','login','bkPickE','bkPickB','bkEdit','bkCancel','bkUp','bkDown','logout','reload','anPick','anRange','anAll','anNone']);
+const FREE_ACTS=new Set(['aBg','aFill','aPrev','aFind','star','hpick','bp','sslot','try','untry','kind','wmode','more','rsn','starter','topic','pickTitle','share','close','lgRole','anth','rgrade','zoom','visit','helper','review','stamp','reject','grade','tag','okConfirm','stepMode','pickMin','login','bkPickE','bkPickB','bkEdit','bkCancel','bkUp','bkDown','logout','reload','anPick','anRange','anAll','anNone']);
 const lastAct={};
 function tooFast(b){const a=b.dataset.act;if(FREE_ACTS.has(a))return false;
   const k=a+':'+(b.dataset.id||'')+(b.dataset.i||'')+(b.dataset.e||'')+(b.dataset.n||''),n=Date.now();
@@ -1395,6 +1502,31 @@ document.addEventListener('click',async e=>{
   const s=ME?.sid?st(ME.sid):null;
   switch(act){
     case 'login':doLogin();return;
+    case 'aJoin':{const v=$('#a-join').value.trim();if(v.length<6){toast('가입 코드는 6자 이상이에요');return}await srv('rws_a_join_code',{p_code:v},'🔑 가입 코드를 바꿨어요');return}
+    case 'aTReset':{const c=b.dataset.c;confirmBox(`${adCls(c)} 담임 계정을 초기화할까요?<br><small>선생님은 가입 코드로 새 비밀번호를 정해 다시 들어와요. 학생 기록은 그대로예요.</small>`,()=>srv('rws_a_teacher_reset',{p_cls:c},'초기화했어요'),'초기화');return}
+    case 'aFind':{AD.q=$('#a-q').value.trim();if(!AD.q){toast('학번이나 이름을 적어 주세요');return}try{AD.found=await rpc('rws_a_find',{p_token:TOKEN,p_q:AD.q});render(true)}catch(e){netErr(e)}return}
+    case 'aPin':{const id=b.dataset.id;confirmBox(`${id} 학생의 비밀번호를 <b>0000</b>으로 바꿀까요?`,async()=>{if(await srv('rws_a_reset_pin',{p_sid:id},'비밀번호를 0000으로 바꿨어요'))toast('학생에게 0000으로 들어와서 새 비밀번호를 정하라고 알려 주세요')},'바꾸기');return}
+    case 'aDel':{const id=b.dataset.id;confirmBox(`${id} 학생의 계정과 모든 기록을 지울까요?<br><small>되돌릴 수 없어요. 필요하면 먼저 CSV로 받아 두세요.</small>`,async()=>{if(await srv('rws_a_delete_student',{p_sid:id},'계정을 지웠어요')){AD.found=(AD.found||[]).filter(x=>x.sid!==id);render(true)}},'지우기');return}
+    case 'aFill':{try{const rows=await rpc('rws_a_export',{p_token:TOKEN});AD.promo=rows.map(r=>`${r.sid}, `).join('\n');AD.preview=null;render(true);toast(`${rows.length}명을 불러왔어요. 오른쪽에 새 학번을 적어 주세요`)}catch(e){netErr(e)}return}
+    case 'aPrev':case 'aPromo':{AD.promo=$('#a-promo')?$('#a-promo').value:AD.promo;const pairs=adPairs(AD.promo);
+      if(!pairs.length){toast('옛 학번, 새 학번을 적어 주세요');return}
+      if(pairs.some(x=>x.length<2)){toast('새 학번이 빠진 줄이 있어요');AD.preview=null;render(true);return}
+      const run=async dry=>{try{const r=await rpc('rws_a_promote',{p_token:TOKEN,p_pairs:pairs,p_dry:dry});if(r.error){toast('⚠️ '+(ERR[r.error]||r.error));return}
+        if(!dry&&r.applied){toast(`🎓 학번 ${r.rows.length}개를 바꿨어요`);AD.preview=null;AD.promo='';await refresh();return}AD.preview=r;render(true)}catch(e){netErr(e)}};
+      if(act==='aPrev')return run(true);
+      confirmBox(`학번 ${pairs.length}개를 바꿀까요?<br><small>바뀐 학생은 로그아웃되고 새 학번으로 다시 들어와요.</small>`,()=>run(false),'바꾸기');return}
+    case 'aNotice':{const v=$('#a-notice').value.trim();if(!v){toast('공지 내용을 적어 주세요');return}if(badText(v)){toast('공지를 낱말로 적어 주세요');return}await srv('rws_a_notice',{p_text:v},'📢 공지를 올렸어요');return}
+    case 'aNoticeDel':await srv('rws_a_notice',{p_text:''},'공지를 내렸어요');return;
+    case 'aBg':AD.bg=b.dataset.g;AD.bookTxt=null;render(true);return;
+    case 'aBooks':{const lines=$('#a-books').value.split('\n').map(l=>l.trim()).filter(Boolean);
+      if(!lines.length){toast('책을 한 권 이상 적어 주세요');return}if(lines.length>40){toast('40권까지만 넣을 수 있어요');return}
+      const emos=['📘','📗','📙','📕','📒'],bgs=['#E3F2FF','#E6F7EC','#FFF4DC','#FFEDE8','#F3EBFF'];
+      const L=lines.map((l,i)=>{const [t,...a]=l.split('/');return {t:t.trim().slice(0,40),a:a.join('/').trim().slice(0,30),emo:emos[i%5],bg:bgs[i%5],note:''}}).filter(x=>realWord(x.t));
+      AD.bookTxt=null;await srv('rws_a_school_books',{p_g:AD.bg,p_books:L},`📚 ${AD.bg.replace('-','·')}학년 기본 목록을 저장했어요`);return}
+    case 'aBooksReset':confirmBox(`${AD.bg.replace('-','·')}학년 목록을 앱 기본 목록으로 되돌릴까요?`,async()=>{AD.bookTxt=null;await srv('rws_a_school_books',{p_g:AD.bg,p_books:null},'기본 목록으로 되돌렸어요')},'되돌리기');return;
+    case 'aCsv':{try{const rows=await rpc('rws_a_export',{p_token:TOKEN});if(!rows.length){toast('아직 학생 기록이 없어요');return}adCsv(rows);toast(`📥 ${rows.length}명 기록을 내려받았어요`)}catch(e){netErr(e)}return}
+    case 'aClean':{const d=+$('#a-days').value;if(!(d>=7)){toast('7일 이상으로 적어 주세요');return}AD.days=d;
+      confirmBox(`${d}일보다 오래된, 확인이 끝난 스탬프 인증 사진을 지울까요?<br><small>스탬프는 그대로 남아요.</small>`,async()=>{const r=await srv('rws_a_cleanup',{p_days:d});if(r)toast(`🧹 사진 ${r.count||0}장을 지웠어요`)},'지우기');return}
     case 'lgRole':LG={...LG,role:b.dataset.r,err:'',isNew:false,tsetup:false};render();return;
     case 'reload':refresh().then(()=>toast('↻ 새로 불러왔어요'));return;
     case 'logout':if(TOKEN)rpc('rws_logout',{p_token:TOKEN}).catch(()=>{});setToken(null);DB=emptyDB();setSession(null);draftImg=null;helper={};history.replaceState(null,'',location.pathname+location.search);render();return;
