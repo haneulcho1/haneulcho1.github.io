@@ -790,7 +790,7 @@ function vLogin(){
       <button class="btn wide" type="button" data-act="login">${(LG.isNew&&r==='student')||(LG.tsetup&&r==='teacher')?'가입하고 시작하기':'들어가기'}</button>
     </form>
     ${r==='admin'?`<p class="demo"><button type="button" class="linkbtn" data-act="lgRole" data-r="teacher">← 선생님 로그인으로</button></p>`:r==='teacher'?`<p class="demo"><button type="button" class="linkbtn" data-act="lgRole" data-r="admin">🏫 학교 관리자 로그인</button></p>`:''}
-    <p class="demo">처음이면 학번·이름·비밀번호(숫자 4자리)를 정해서 가입해요.<br>기록은 학교 서버에 저장돼서 어느 기기에서든 이어져요.</p>
+    ${r==='student'?`<p class="demo">처음이면 학번·이름·비밀번호(숫자 4자리)를 정해서 가입해요.<br>기록은 학교 서버에 저장돼서 어느 기기에서든 이어져요.</p>`:''}
   </div>`;
 }
 let loggingIn=false;
